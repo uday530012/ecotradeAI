@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EcoTrade AI — Real-Time Vision & Turn-by-Turn Pickup</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <link rel="stylesheet" href="/static/style.css?v=3" />
+</head>
+<body>
+  <header class="navbar">
+    <div class="logo">♻️ EcoTrade <span>AI</span></div>
+    <nav>
+      <a href="#ai-sell">Real-Time AI Vision</a>
+      <a href="#nearby-map">Pickup Navigation</a>
+      <a href="#marketplace">Marketplace</a>
+    </nav>
+    <button type="button" class="cart-btn" onclick="toggleCart()">🛒 Cart (<span id="cart-count">0</span>)</button>
+  </header>
+
+  <section class="hero">
+    <span class="badge">🌱 Live Object Detection • Quality Grading • Instant Customer Email</span>
+    <h1>Real-Time AI Waste Vision & Smart Pickup</h1>
+    <p>Scan single or mixed waste piles with bounding-box detection, grade cleanliness automatically, send instant email quotes, and navigate directly to pickup.</p>
+    <div class="hero-actions">
+      <a href="#ai-sell" class="btn primary">Launch Live Vision Scanner</a>
+      <a href="#nearby-map" class="btn secondary">Open Pickup Map</a>
+    </div>
+  </section>
+
+  <!-- Real-Time AI Vision Scanner -->
+  <section id="ai-sell" class="section alt-bg">
+    <h2>Real-Time AI Waste Vision & Quality Grader</h2>
+    <p class="subtitle">Upload a mixed pile photo or toggle <strong>Live Auto-Scan</strong> to detect items with bounding boxes in real time.</p>
+    
+    <div class="ai-box">
+      <div class="camera-column">
+        <div class="mode-tabs">
+          <button type="button" class="tab-btn active" id="tab-upload" onclick="switchCaptureMode('upload')">📁 Upload Photo</button>
+          <button type="button" class="tab-btn" id="tab-webcam" onclick="switchCaptureMode('webcam')">📷 Live Vision Camera</button>
+        </div>
+
+        <!-- File Upload with Bounding Box Canvas Overlay -->
+        <div class="upload-area" id="upload-area">
+          <input type="file" id="waste-image" accept="image/*" onchange="handleFileUpload(event)" />
+          <div class="overlay-wrapper" id="upload-wrapper" hidden>
+            <img id="preview-img" alt="Waste Preview" />
+            <canvas id="upload-overlay" class="bbox-canvas"></canvas>
+          </div>
+          <p id="upload-prompt">📸 Click or Drop Single/Mixed Waste Photo Here</p>
+        </div>
+
+        <!-- Live Webcam with Bounding Box Canvas Overlay -->
+        <div class="webcam-area hidden" id="webcam-area">
+          <div class="overlay-wrapper">
+            <video id="webcam-video" autoplay playsinline></video>
+            <canvas id="webcam-overlay" class="bbox-canvas"></canvas>
+          </div>
+          <canvas id="webcam-capture-canvas" hidden></canvas>
+
+          <div class="webcam-controls">
+            <button type="button" class="btn primary" onclick="captureAndAnalyzeWebcam()">⚡ Snap Once</button>
+            <button type="button" class="btn gps-btn" id="auto-scan-btn" onclick="toggleAutoScan()">🔄 Start Live Auto-Scan</button>
+            <button type="button" class="btn danger" onclick="stopWebcam()">Stop</button>
+          </div>
+        </div>
+
+        <div id="ai-loader" class="loader hidden">🤖 Gemini Vision scanning objects & grading quality...</div>
+
+        <!-- Multi-Item Detected Breakdown List -->
+        <div id="detected-breakdown" class="breakdown-box hidden">
+          <div class="breakdown-header">
+            <strong>🔍 Detected Objects (<span id="detected-count">0</span>)</strong>
+            <span id="grade-badge" class="grade-pill">Grade A</span>
+          </div>
+          <ul id="detected-items-list" class="detected-list"></ul>
+        </div>
+      </div>
+
+      <div class="ai-form">
+        <label>AI Bundle / Listing Title</label>
+        <input type="text" id="item-title" placeholder="Scan or enter item title..." />
+
+        <div class="two-col">
+          <div>
+            <label>Primary Material</label>
+            <select id="material-type" onchange="recalculatePrice()">
+              <option value="Plastic">Plastic</option>
+              <option value="Paper">Paper</option>
+              <option value="Metal">Metal</option>
+              <option value="Glass">Glass</option>
+              <option value="E-Waste">E-Waste</option>
+            </select>
+          </div>
+          <div>
+            <label>Total Weight (kg)</label>
+            <input type="number" id="material-weight" value="2" step="0.2" min="0.2" oninput="recalculatePrice()" />
+          </div>
+        </div>
+
+        <label>AI Cleanliness Grade & Sorting Tip</label>
+        <input type="text" id="ai-notes" placeholder="AI quality grade & sorting tip..." />
+
+        <label>Seller Name & Pickup Location</label>
+        <div class="location-row">
+          <input type="text" id="seller-info" placeholder="e.g., Sister Nivedita School" />
+          <button type="button" class="btn gps-btn" onclick="detectSellerGPS()">📍 Use GPS</button>
+        </div>
+        <small id="gps-status" style="color:#15803d; display:block; margin-top:4px;">Default coordinates ready (click 📍 Use GPS for exact pin)</small>
+
+        <!-- Customer Email Input + Send Details Button -->
+        <label>Send Quote & Details to Customer Email</label>
+        <div class="location-row">
+          <input type="email" id="customer-email" placeholder="customer@example.com" />
+          <button type="button" class="btn email-btn" id="send-email-btn" onclick="sendDetailsToCustomer()">✉️ Send Details</button>
+        </div>
+        <small id="email-status" style="color:#0369a1; display:block; margin-top:4px;"></small>
+
+        <div class="price-prediction">
+          <div>
+            <span>Standard Market Value:</span>
+            <del id="market-price">₹60</del>
+          </div>
+          <div class="eco-price">
+            <span id="discount-label">AI EcoTrade Price (50% OFF):</span>
+            <strong id="predicted-price">₹30</strong>
+          </div>
+        </div>
+
+        <button type="button" class="btn primary full-width" onclick="publishListing()">🚀 Save & Pin on Nearby Map</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Nearby Seller Map & Turn-by-Turn Directions -->
+  <section id="nearby-map" class="section">
+    <div class="market-header">
+      <div>
+        <h2 style="text-align:left;">Nearby Seller Map & Turn-by-Turn Pickup</h2>
+        <p style="color:var(--muted);">Click <strong>🧭 Navigate</strong> on any pin or listing to draw the road route and turn directions.</p>
+      </div>
+      <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
+        <select id="radius-filter" onchange="renderAll()" style="padding:0.55rem; border-radius:8px; border:1px solid #cbd5e1;">
+          <option value="9999">All Distances</option>
+          <option value="5">Within 5 km</option>
+          <option value="15">Within 15 km</option>
+          <option value="50">Within 50 km</option>
+        </select>
+        <button type="button" class="btn primary" onclick="locateBuyer()">📍 Set My Pickup Origin</button>
+        <button type="button" class="btn danger hidden" id="clear-route-btn" onclick="clearRoute()">✖ Clear Route</button>
+      </div>
+    </div>
+
+    <div class="map-layout">
+      <div id="map" class="map-container"></div>
+      <div id="directions-panel" class="directions-panel hidden">
+        <div class="directions-header">
+          <div>
+            <span class="badge-green">🧭 Active Pickup Route</span>
+            <h3 id="route-target-title" style="margin-top:0.4rem;">Destination</h3>
+            <p id="route-summary" style="color:var(--primary-dark); font-weight:700; font-size:1.05rem;"></p>
+          </div>
+          <a id="external-gmaps-link" href="#" target="_blank" class="btn gps-btn" style="font-size:0.85rem;">↗ Open in Google Maps</a>
+        </div>
+        <ol id="directions-steps" class="steps-list"></ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- Marketplace -->
+  <section id="marketplace" class="section alt-bg">
+    <div class="market-header">
+      <h2>Live Recyclable Marketplace (Sorted by Distance)</h2>
+      <div class="filters">
+        <button type="button" class="filter-btn active" onclick="filterItems('All', this)">All</button>
+        <button type="button" class="filter-btn" onclick="filterItems('Plastic', this)">Plastic</button>
+        <button type="button" class="filter-btn" onclick="filterItems('Paper', this)">Paper</button>
+        <button type="button" class="filter-btn" onclick="filterItems('Metal', this)">Metal</button>
+        <button type="button" class="filter-btn" onclick="filterItems('Glass', this)">Glass</button>
+        <button type="button" class="filter-btn" onclick="filterItems('E-Waste', this)">E-Waste</button>
+      </div>
+    </div>
+    <div class="grid-3" id="marketplace-grid"></div>
+  </section>
+
+  <!-- Cart Modal -->
+  <div id="cart-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Your EcoTrade Cart</h3>
+        <button type="button" onclick="toggleCart()">✖</button>
+      </div>
+      <div id="cart-items"></div>
+      <div class="modal-footer">
+        <strong>Total: <span id="cart-total">₹0</span></strong>
+        <button type="button" class="btn primary" onclick="checkout()">Confirm & Start Pickup</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    <p>© 2026 EcoTrade AI — Real-Time Spatial Vision, Email Quotes & Turn-by-Turn Pickup</p>
+  </footer>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="/static/script.js?v=3"></script>
+</body>
+</html>
