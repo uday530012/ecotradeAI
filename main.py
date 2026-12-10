@@ -19,17 +19,25 @@ from pydantic import BaseModel, Field
 from google import genai
 from google.genai import types
 
+try:
+    import psycopg
+    from psycopg.rows import dict_row
+except ImportError:
+    psycopg = None
+    dict_row = None
+
 load_dotenv()
 
-app = FastAPI(title="EcoTrade AI — Full-Stack Vision, OTP Auth & Trial")
+app = FastAPI(title="EcoTrade AI — Full-Stack Vision, OTP Auth & Neon Postgres")
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
+DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_PATH = os.getenv("DB_PATH", "ecotrade.db")
+USE_POSTGRES = DATABASE_URL.startswith(("postgres://", "postgresql://"))
 
-# Temporary in-memory store for pending OTP signups: { email: {otp, expires_at, full_name, role, password_hash} }
+# Temporary in-memory store for pending OTP signups
 PENDING_OTPS = {}
 
-# Common disposable email domains to block during signup
 DISPOSABLE_DOMAINS = {
     "mailinator.com", "tempmail.com", "guerrillamail.com", "10minutemail.com",
     "yopmail.com", "throwawaymail.com", "trashmail.com", "fakeinbox.com"
@@ -75,6 +83,19 @@ class AdvancedWasteAnalysis(BaseModel):
     detected_items: List[DetectedWasteItem] = Field(
         description="List of individual recyclable objects or piles detected in the frame (up to 10)"
     )
+
+# --- DATABASE CONNECTION HELPER (NEON POSTGRES + SQLITE FALLBACK) ---
+def get_db():
+    if USE_POSTGRES:
+        if psycopg is None:
+            raise RuntimeError("psycopg[binary] is not installed. Run: pip install 'psycopg[binary]'")
+        return psycopg.connect(DATABASE_URL, row_factory=dict_row)
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def placeholder() -> str:
+    return "%s" if USE_POSTGRES else "?"
 
 # --- SECURITY & EMAIL VALIDATION HELPERS ---
 def hash_password(password: str) -> str:
@@ -135,7 +156,13 @@ def send_via_google_script(recipient: str, subject: str, body: str, attachment: 
     )
     try:
         with urllib.request.urlopen(req, timeout=20) as resp:
-            result = json.loads(resp.read().decode("utf-8"))
+            raw_text = resp.read().decode("utf-8", errors="ignore")
+            if raw_text.lstrip().startswith("<"):
+                raise HTTPException(
+                    status_code=500,
+                    detail="Google Apps Script returned an HTML page. Ensure 'Who has access' is set to 'Anyone'."
+                )
+            result = json.loads(raw_text)
             if result.get("status") != "sent":
                 raise HTTPException(status_code=500, detail="Google Apps Script failed to send email.")
     except HTTPException:
@@ -181,12 +208,15 @@ This code expires in 10 minutes. If you did not request this account, please ign
         raise HTTPException(status_code=500, detail=f"Failed to deliver OTP email: {str(e)}")
 
 def init_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_db()
     cursor = conn.cursor()
+    pk_type = "SERIAL PRIMARY KEY" if USE_POSTGRES else "INTEGER PRIMARY KEY AUTOINCREMENT"
+    float_type = "DOUBLE PRECISION" if USE_POSTGRES else "REAL"
+    p = placeholder()
 
-    cursor.execute("""
+    cursor.execute(f"""
         CREATE TABLE IF NOT EXISTS users (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id {pk_type},
             full_name TEXT NOT NULL,
             email TEXT UNIQUE NOT NULL,
             role TEXT NOT NULL,
@@ -197,56 +227,56 @@ def init_db():
         )
     """)
 
-    cursor.execute("""
+    cursor.execute(f"""
         CREATE TABLE IF NOT EXISTS listings (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id {pk_type},
             title TEXT NOT NULL,
             material TEXT NOT NULL,
-            weight REAL NOT NULL,
+            weight {float_type} NOT NULL,
             seller TEXT NOT NULL,
             notes TEXT,
             market_price INTEGER NOT NULL,
             eco_price INTEGER NOT NULL,
-            lat REAL NOT NULL,
-            lng REAL NOT NULL
+            lat {float_type} NOT NULL,
+            lng {float_type} NOT NULL
         )
     """)
 
-    cursor.execute("""
+    cursor.execute(f"""
         CREATE TABLE IF NOT EXISTS completed_orders (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            id {pk_type},
             title TEXT NOT NULL,
             material TEXT NOT NULL,
-            weight REAL NOT NULL,
-            co2_saved_kg REAL NOT NULL,
+            weight {float_type} NOT NULL,
+            co2_saved_kg {float_type} NOT NULL,
             eco_price INTEGER NOT NULL,
             completed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
 
-    cursor.execute("SELECT COUNT(*) FROM listings")
-    if cursor.fetchone()[0] == 0:
+    cursor.execute("SELECT COUNT(*) AS cnt FROM listings")
+    if cursor.fetchone()["cnt"] == 0:
         seed_data = [
             ("Sorted PET Bottles Lot (Grade A)", "Plastic", 10.0, "GreenHome Society, MVP Colony", "Grade A (Clean & Dry) • 100% sorted PET", 300, 165, 17.7447, 83.3311),
             ("Corrugated Cardboard Boxes (Grade A)", "Paper", 25.0, "Metro Stationery, Gajuwaka", "Grade A (Clean & Dry) • Flattened dry cartons", 450, 248, 17.6868, 83.2185),
             ("Aluminum Cans & Scrap (Grade B)", "Metal", 8.0, "Ravi Workshop, Madhapur", "Grade B (Minor Labels/Dust) • High-grade aluminum", 720, 360, 17.4483, 78.3915),
         ]
         cursor.executemany(
-            """INSERT INTO listings 
+            f"""INSERT INTO listings 
                (title, material, weight, seller, notes, market_price, eco_price, lat, lng) 
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+               VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})""",
             seed_data,
         )
 
-    cursor.execute("SELECT COUNT(*) FROM completed_orders")
-    if cursor.fetchone()[0] == 0:
+    cursor.execute("SELECT COUNT(*) AS cnt FROM completed_orders")
+    if cursor.fetchone()["cnt"] == 0:
         seed_orders = [
             ("Community PET Bottle Drive", "Plastic", 42.0, round(42.0 * 1.5, 2), 630),
             ("Office Archive Cardboard Lot", "Paper", 65.0, round(65.0 * 1.1, 2), 585),
             ("Workshop Aluminum Scrap", "Metal", 18.0, round(18.0 * 9.0, 2), 810),
         ]
         cursor.executemany(
-            "INSERT INTO completed_orders (title, material, weight, co2_saved_kg, eco_price) VALUES (?, ?, ?, ?, ?)",
+            f"INSERT INTO completed_orders (title, material, weight, co2_saved_kg, eco_price) VALUES ({p}, {p}, {p}, {p}, {p})",
             seed_orders,
         )
 
@@ -255,7 +285,7 @@ def init_db():
 
 init_db()
 
-# --- AUTHENTICATION ENDPOINTS (STEP 1: REQUEST OTP, STEP 2: VERIFY OTP, LOGIN) ---
+# --- AUTHENTICATION ENDPOINTS ---
 @app.post("/api/signup/request-otp")
 async def request_signup_otp(
     full_name: str = Form(...),
@@ -269,9 +299,12 @@ async def request_signup_otp(
         raise HTTPException(status_code=400, detail="Password must be at least 6 characters long.")
 
     clean_email = validate_real_email(email)
+    p = placeholder()
 
-    conn = sqlite3.connect(DB_PATH)
-    existing = conn.execute("SELECT id FROM users WHERE email = ?", (clean_email,)).fetchone()
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(f"SELECT id FROM users WHERE email = {p}", (clean_email,))
+    existing = cursor.fetchone()
     conn.close()
     if existing:
         raise HTTPException(status_code=400, detail="An account with this email already exists. Please log in.")
@@ -307,17 +340,27 @@ async def verify_signup_otp(
         raise HTTPException(status_code=400, detail="Incorrect OTP code. Please check your email and try again.")
 
     token = secrets.token_urlsafe(32)
-    conn = sqlite3.connect(DB_PATH)
+    p = placeholder()
+    conn = get_db()
     cursor = conn.cursor()
     try:
-        cursor.execute(
-            """INSERT INTO users (full_name, email, role, password_hash, is_verified, session_token)
-               VALUES (?, ?, ?, ?, 1, ?)""",
-            (record["full_name"], clean_email, record["role"], record["password_hash"], token),
-        )
+        if USE_POSTGRES:
+            cursor.execute(
+                f"""INSERT INTO users (full_name, email, role, password_hash, is_verified, session_token)
+                   VALUES ({p}, {p}, {p}, {p}, 1, {p}) RETURNING id""",
+                (record["full_name"], clean_email, record["role"], record["password_hash"], token),
+            )
+            user_id = cursor.fetchone()["id"]
+        else:
+            cursor.execute(
+                f"""INSERT INTO users (full_name, email, role, password_hash, is_verified, session_token)
+                   VALUES ({p}, {p}, {p}, {p}, 1, {p})""",
+                (record["full_name"], clean_email, record["role"], record["password_hash"], token),
+            )
+            user_id = cursor.lastrowid
         conn.commit()
-        user_id = cursor.lastrowid
-    except sqlite3.IntegrityError:
+    except Exception:
+        conn.rollback()
         conn.close()
         raise HTTPException(status_code=400, detail="Email already registered.")
     conn.close()
@@ -338,17 +381,18 @@ async def login_user(
     password: str = Form(...),
 ):
     clean_email = email.strip().lower()
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
+    p = placeholder()
+    conn = get_db()
     cursor = conn.cursor()
 
-    user = cursor.execute("SELECT * FROM users WHERE email = ?", (clean_email,)).fetchone()
+    cursor.execute(f"SELECT * FROM users WHERE email = {p}", (clean_email,))
+    user = cursor.fetchone()
     if not user or not verify_password(password, user["password_hash"]):
         conn.close()
         raise HTTPException(status_code=401, detail="Invalid email or password.")
 
     token = secrets.token_urlsafe(32)
-    cursor.execute("UPDATE users SET session_token = ? WHERE id = ?", (token, user["id"]))
+    cursor.execute(f"UPDATE users SET session_token = {p} WHERE id = {p}", (token, user["id"]))
     conn.commit()
     conn.close()
 
@@ -364,7 +408,7 @@ async def login_user(
 @app.post("/api/analyze-waste")
 async def analyze_waste(image: UploadFile = File(...)):
     if not os.getenv("GEMINI_API_KEY"):
-        raise HTTPException(status_code=500, detail="GEMINI_API_KEY is missing in .env")
+        raise HTTPException(status_code=500, detail="GEMINI_API_KEY is missing in environment variables.")
 
     image_bytes = await image.read()
     mime_type = image.content_type or "image/jpeg"
@@ -379,7 +423,7 @@ async def analyze_waste(image: UploadFile = File(...)):
 
     try:
         response = client.models.generate_content(
-            model="gemini-3.8-flash",
+            model="gemini-2.5-flash",
             contents=[
                 types.Part.from_bytes(data=image_bytes, mime_type=mime_type),
                 prompt,
@@ -534,44 +578,56 @@ async def create_listing(
     rate = MARKET_RATES.get(material, 25)
     market_price = max(10, round(rate * weight))
     eco_price = max(5, round(market_price * 0.5))
+    p = placeholder()
 
-    conn = sqlite3.connect(DB_PATH)
+    conn = get_db()
     cursor = conn.cursor()
-    cursor.execute(
-        """INSERT INTO listings 
-           (title, material, weight, seller, notes, market_price, eco_price, lat, lng) 
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-        (title, material, weight, seller, notes, market_price, eco_price, lat, lng),
-    )
+    if USE_POSTGRES:
+        cursor.execute(
+            f"""INSERT INTO listings 
+               (title, material, weight, seller, notes, market_price, eco_price, lat, lng) 
+               VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}) RETURNING id""",
+            (title, material, weight, seller, notes, market_price, eco_price, lat, lng),
+        )
+        new_id = cursor.fetchone()["id"]
+    else:
+        cursor.execute(
+            f"""INSERT INTO listings 
+               (title, material, weight, seller, notes, market_price, eco_price, lat, lng) 
+               VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})""",
+            (title, material, weight, seller, notes, market_price, eco_price, lat, lng),
+        )
+        new_id = cursor.lastrowid
     conn.commit()
-    new_id = cursor.lastrowid
     conn.close()
     return {"id": new_id, "message": "Listing saved"}
 
 @app.get("/api/listings")
 def get_listings():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    rows = conn.execute("SELECT * FROM listings ORDER BY id DESC").fetchall()
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM listings ORDER BY id DESC")
+    rows = cursor.fetchall()
     conn.close()
     return [dict(row) for row in rows]
 
 @app.post("/api/checkout")
 def checkout_items(item_ids: list[int]):
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
+    p = placeholder()
+    conn = get_db()
     cursor = conn.cursor()
 
     for item_id in item_ids:
-        row = cursor.execute("SELECT * FROM listings WHERE id = ?", (item_id,)).fetchone()
+        cursor.execute(f"SELECT * FROM listings WHERE id = {p}", (item_id,))
+        row = cursor.fetchone()
         if row:
-            co2_saved = round(row["weight"] * CO2_SAVINGS_PER_KG.get(row["material"], 1.2), 2)
+            co2_saved = round(float(row["weight"]) * CO2_SAVINGS_PER_KG.get(row["material"], 1.2), 2)
             cursor.execute(
-                """INSERT INTO completed_orders (title, material, weight, co2_saved_kg, eco_price)
-                   VALUES (?, ?, ?, ?, ?)""",
+                f"""INSERT INTO completed_orders (title, material, weight, co2_saved_kg, eco_price)
+                   VALUES ({p}, {p}, {p}, {p}, {p})""",
                 (row["title"], row["material"], row["weight"], co2_saved, row["eco_price"]),
             )
-            cursor.execute("DELETE FROM listings WHERE id = ?", (item_id,))
+            cursor.execute(f"DELETE FROM listings WHERE id = {p}", (item_id,))
 
     conn.commit()
     conn.close()
@@ -579,48 +635,62 @@ def checkout_items(item_ids: list[int]):
 
 @app.get("/api/impact")
 def get_environmental_impact():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
+    conn = get_db()
+    cursor = conn.cursor()
 
-    totals = conn.execute("""
+    cursor.execute("""
         SELECT 
-            COUNT(*) as total_orders,
-            COALESCE(SUM(weight), 0) as total_kg,
-            COALESCE(SUM(co2_saved_kg), 0) as total_co2_kg,
-            COALESCE(SUM(eco_price), 0) as total_value
+            COUNT(*) AS total_orders,
+            COALESCE(SUM(weight), 0) AS total_kg,
+            COALESCE(SUM(co2_saved_kg), 0) AS total_co2_kg,
+            COALESCE(SUM(eco_price), 0) AS total_value
         FROM completed_orders
-    """).fetchone()
+    """)
+    totals = cursor.fetchone()
 
-    by_material_rows = conn.execute("""
+    cursor.execute("""
         SELECT 
             material,
-            COALESCE(SUM(weight), 0) as kg,
-            COALESCE(SUM(co2_saved_kg), 0) as co2_kg
+            COALESCE(SUM(weight), 0) AS kg,
+            COALESCE(SUM(co2_saved_kg), 0) AS co2_kg
         FROM completed_orders
         GROUP BY material
         ORDER BY co2_kg DESC
-    """).fetchall()
+    """)
+    by_material_rows = cursor.fetchall()
 
-    recent_rows = conn.execute("""
+    cursor.execute("""
         SELECT title, material, weight, co2_saved_kg, completed_at
         FROM completed_orders
         ORDER BY id DESC
         LIMIT 5
-    """).fetchall()
-
+    """)
+    recent_rows = cursor.fetchall()
     conn.close()
 
-    total_kg = round(totals["total_kg"], 1)
-    total_co2 = round(totals["total_co2_kg"], 1)
+    total_kg = round(float(totals["total_kg"]), 1)
+    total_co2 = round(float(totals["total_co2_kg"]), 1)
     trees_equivalent = round(total_co2 / 21.0, 1)
 
     return {
-        "total_orders": totals["total_orders"],
+        "total_orders": int(totals["total_orders"]),
         "total_kg": total_kg,
         "total_co2_kg": total_co2,
         "trees_equivalent": trees_equivalent,
-        "by_material": [dict(r) for r in by_material_rows],
-        "recent_orders": [dict(r) for r in recent_rows],
+        "by_material": [
+            {"material": r["material"], "kg": float(r["kg"]), "co2_kg": float(r["co2_kg"])}
+            for r in by_material_rows
+        ],
+        "recent_orders": [
+            {
+                "title": r["title"],
+                "material": r["material"],
+                "weight": float(r["weight"]),
+                "co2_saved_kg": float(r["co2_saved_kg"]),
+                "completed_at": str(r["completed_at"]),
+            }
+            for r in recent_rows
+        ],
     }
 
 @app.get("/api/community-config")

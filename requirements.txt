@@ -1,7 +1,7 @@
 fastapi
 uvicorn
-python-multipart
 python-dotenv
 google-genai
-pydantic
+python-multipart
 dnspython
+psycopg[binary]
