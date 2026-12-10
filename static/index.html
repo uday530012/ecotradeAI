@@ -3,28 +3,48 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EcoTrade AI — Real-Time Vision & Turn-by-Turn Pickup</title>
+  <title>EcoTrade AI — Real-Time Vision, OTP Auth & CO2 Impact</title>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=3" />
+  <link rel="stylesheet" href="/static/style.css?v=8" />
 </head>
-<body>
+<body class="locked-screen">
+  <!-- Sticky 5-Minute Free Trial Banner -->
+  <div id="trial-banner" class="trial-banner hidden">
+    <span>⏳ <strong>5-Minute Free Trial Active</strong> — Remaining Time: <strong id="trial-timer">05:00</strong></span>
+    <button type="button" class="trial-upgrade-btn" onclick="openAuthModal('signup')">Create Verified Account</button>
+  </div>
+
   <header class="navbar">
     <div class="logo">♻️ EcoTrade <span>AI</span></div>
     <nav>
       <a href="#ai-sell">Real-Time AI Vision</a>
       <a href="#nearby-map">Pickup Navigation</a>
       <a href="#marketplace">Marketplace</a>
+      <a href="#impact-dashboard">CO₂ Impact</a>
     </nav>
-    <button type="button" class="cart-btn" onclick="toggleCart()">🛒 Cart (<span id="cart-count">0</span>)</button>
+    <div class="nav-actions">
+      <div id="auth-buttons" class="auth-controls">
+        <button type="button" class="btn-outline" onclick="openAuthModal('login')">Log In</button>
+        <button type="button" class="btn-solid" onclick="openAuthModal('signup')">Create Account</button>
+      </div>
+      <div id="user-profile-pill" class="user-pill hidden">
+        <span id="user-display-name">✅ Verified User</span>
+        <button type="button" class="logout-btn" onclick="logoutUser()">Logout</button>
+      </div>
+      <button type="button" class="cart-btn" onclick="toggleCart()">🛒 Cart (<span id="cart-count">0</span>)</button>
+    </div>
   </header>
 
   <section class="hero">
-    <span class="badge">🌱 Live Object Detection • Quality Grading • Instant Customer Email</span>
+    <span class="badge">🌱 Live Object Detection • Photo Email Quotes • CO₂ Savings Tracker</span>
     <h1>Real-Time AI Waste Vision & Smart Pickup</h1>
-    <p>Scan single or mixed waste piles with bounding-box detection, grade cleanliness automatically, send instant email quotes, and navigate directly to pickup.</p>
+    <p>Scan single or mixed waste piles with bounding-box detection, email the scanned photo & quote to buyers, navigate turn-by-turn, and track live CO₂ savings.</p>
     <div class="hero-actions">
       <a href="#ai-sell" class="btn primary">Launch Live Vision Scanner</a>
-      <a href="#nearby-map" class="btn secondary">Open Pickup Map</a>
+      <a href="#impact-dashboard" class="btn secondary">View CO₂ Impact</a>
+      <a id="hero-whatsapp-btn" href="https://chat.whatsapp.com/" target="_blank" rel="noopener noreferrer" class="btn whatsapp-btn">
+        💬 Join WhatsApp Community
+      </a>
     </div>
   </section>
 
@@ -40,7 +60,6 @@
           <button type="button" class="tab-btn" id="tab-webcam" onclick="switchCaptureMode('webcam')">📷 Live Vision Camera</button>
         </div>
 
-        <!-- File Upload with Bounding Box Canvas Overlay -->
         <div class="upload-area" id="upload-area">
           <input type="file" id="waste-image" accept="image/*" onchange="handleFileUpload(event)" />
           <div class="overlay-wrapper" id="upload-wrapper" hidden>
@@ -50,7 +69,6 @@
           <p id="upload-prompt">📸 Click or Drop Single/Mixed Waste Photo Here</p>
         </div>
 
-        <!-- Live Webcam with Bounding Box Canvas Overlay -->
         <div class="webcam-area hidden" id="webcam-area">
           <div class="overlay-wrapper">
             <video id="webcam-video" autoplay playsinline></video>
@@ -67,7 +85,6 @@
 
         <div id="ai-loader" class="loader hidden">🤖 Gemini Vision scanning objects & grading quality...</div>
 
-        <!-- Multi-Item Detected Breakdown List -->
         <div id="detected-breakdown" class="breakdown-box hidden">
           <div class="breakdown-header">
             <strong>🔍 Detected Objects (<span id="detected-count">0</span>)</strong>
@@ -108,13 +125,12 @@
         </div>
         <small id="gps-status" style="color:#15803d; display:block; margin-top:4px;">Default coordinates ready (click 📍 Use GPS for exact pin)</small>
 
-        <!-- Customer Email Input + Send Details Button -->
-        <label>Send Quote & Details to Customer Email</label>
+        <label>Send Quote & Scanned Photo to Customer Email</label>
         <div class="location-row">
           <input type="email" id="customer-email" placeholder="customer@example.com" />
-          <button type="button" class="btn email-btn" id="send-email-btn" onclick="sendDetailsToCustomer()">✉️ Send Details</button>
+          <button type="button" class="btn email-btn" id="send-email-btn" onclick="sendDetailsToCustomer()">✉️ Send Photo & Quote</button>
         </div>
-        <small id="email-status" style="color:#0369a1; display:block; margin-top:4px;"></small>
+        <small id="email-status" style="color:#0369a1; display:block; margin-top:4px;">Attaches your scanned waste photo automatically when uploaded or snapped</small>
 
         <div class="price-prediction">
           <div>
@@ -183,6 +199,131 @@
     <div class="grid-3" id="marketplace-grid"></div>
   </section>
 
+  <!-- Environmental Impact & CO2 Savings Dashboard -->
+  <section id="impact-dashboard" class="section">
+    <h2>🌍 Environmental Impact & CO₂ Savings Dashboard</h2>
+    <p class="subtitle">Real-time landfill diversion and greenhouse gas prevention tracked across all completed EcoTrade pickups.</p>
+
+    <div class="kpi-grid">
+      <div class="kpi-card">
+        <span class="kpi-icon">⚖️</span>
+        <div class="kpi-value" id="impact-total-kg">0 kg</div>
+        <div class="kpi-label">Total Waste Diverted from Landfills</div>
+      </div>
+      <div class="kpi-card highlight">
+        <span class="kpi-icon">☁️</span>
+        <div class="kpi-value" id="impact-total-co2">0 kg</div>
+        <div class="kpi-label">CO₂ Emissions Prevented (CO₂e)</div>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-icon">🌳</span>
+        <div class="kpi-value" id="impact-trees">0</div>
+        <div class="kpi-label">Equivalent Mature Trees / Year</div>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-icon">🚚</span>
+        <div class="kpi-value" id="impact-orders">0</div>
+        <div class="kpi-label">Completed Recycling Pickups</div>
+      </div>
+    </div>
+
+    <div class="impact-split">
+      <div class="card">
+        <h3>📊 CO₂ Prevented by Material Stream</h3>
+        <p style="font-size:0.88rem; color:var(--muted); margin-bottom:1rem;">Emission savings factors: Metal (9.0 kg/kg), E-Waste (4.5 kg/kg), Plastic (1.5 kg/kg), Paper (1.1 kg/kg), Glass (0.3 kg/kg).</p>
+        <div id="impact-bars" class="impact-bars"></div>
+      </div>
+
+      <div class="card">
+        <h3>✅ Recent Verified Pickups</h3>
+        <ul id="recent-impact-list" class="detected-list" style="margin-top:0.8rem;"></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- Floating Bottom-Right WhatsApp Community Button (Visible After Login) -->
+  <a id="floating-whatsapp-btn" href="https://chat.whatsapp.com/" target="_blank" rel="noopener noreferrer" class="floating-wa-btn" title="Join EcoTrade AI WhatsApp Community for Live Pickup & Rate Alerts">
+    <span class="wa-icon">💬</span>
+    <span class="wa-text">EcoTrade Community</span>
+  </a>
+
+  <!-- FULL-SCREEN LOGIN / OTP SIGNUP / 5-MINUTE TRIAL GATE -->
+  <div id="auth-modal" class="auth-backdrop">
+    <div class="auth-box">
+      <div style="text-align:center; margin-bottom:1rem;">
+        <div class="logo" style="font-size:1.7rem;">♻️ EcoTrade <span>AI</span></div>
+        <p id="auth-subtitle" style="color:var(--muted); font-size:0.9rem; margin-top:0.25rem;">
+          Sign in, verify a new account via Email OTP, or explore with a 5-minute free trial.
+        </p>
+      </div>
+
+      <div id="trial-expired-alert" class="trial-expired-box hidden">
+        ⏰ Your 5-minute free trial has ended! Please Log In or Create a Verified Account to continue.
+      </div>
+
+      <div class="mode-tabs">
+        <button type="button" class="tab-btn active" id="auth-tab-login" onclick="switchAuthTab('login')">Log In</button>
+        <button type="button" class="tab-btn" id="auth-tab-signup" onclick="switchAuthTab('signup')">Create Account (OTP)</button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="ai-form" onsubmit="submitLogin(event)">
+        <label>Email Address</label>
+        <input type="email" id="login-email" placeholder="you@gmail.com" required />
+
+        <label>Password</label>
+        <input type="password" id="login-password" placeholder="Enter your password" required />
+
+        <p id="login-error" class="auth-error hidden"></p>
+        <button type="submit" class="btn primary full-width">🔓 Log In to EcoTrade AI</button>
+      </form>
+
+      <!-- Step 1: Create Account & Request Email OTP -->
+      <form id="signup-form" class="ai-form hidden" onsubmit="requestSignupOTP(event)">
+        <label>Full Name or Organization</label>
+        <input type="text" id="signup-name" placeholder="e.g., Uday Kalyan or GreenHome Society" required />
+
+        <label>Valid Email Address (Verified via OTP)</label>
+        <input type="email" id="signup-email" placeholder="you@gmail.com" required />
+
+        <label>Account Role</label>
+        <select id="signup-role">
+          <option value="Household Seller">Household (Sell Home Recyclables)</option>
+          <option value="Shop / Business">Shop / School (Sell Bulk Packaging)</option>
+          <option value="Recycling Buyer">Recycling Company / Collector (Buy Waste)</option>
+        </select>
+
+        <label>Create Password (min. 6 characters)</label>
+        <input type="password" id="signup-password" placeholder="Create a secure password" minlength="6" required />
+
+        <p id="signup-error" class="auth-error hidden"></p>
+        <button type="submit" id="request-otp-btn" class="btn primary full-width">📩 Send Verification OTP to Email</button>
+      </form>
+
+      <!-- Step 2: Enter 6-Digit Email OTP -->
+      <form id="otp-verify-form" class="ai-form hidden" onsubmit="verifySignupOTP(event)">
+        <div class="otp-info-banner">
+          ✅ We sent a 6-digit verification code to <strong id="otp-target-email"></strong>
+        </div>
+
+        <label>Enter 6-Digit OTP Code</label>
+        <input type="text" id="signup-otp-code" class="otp-input" maxlength="6" pattern="\d{6}" placeholder="123456" required />
+
+        <p id="otp-error" class="auth-error hidden"></p>
+        <button type="submit" id="verify-otp-btn" class="btn primary full-width">✨ Verify OTP & Activate Account</button>
+        <button type="button" class="btn-link" onclick="backToSignupForm()">← Change Email or Resend OTP</button>
+      </form>
+
+      <!-- 5-Minute Free Trial Option -->
+      <div id="trial-option-box" class="trial-divider-box">
+        <span>OR</span>
+        <button type="button" id="start-trial-btn" class="btn gps-btn full-width" onclick="startFiveMinuteTrial()">
+          ⏱️ Try Website Free for 5 Minutes (No Signup)
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Cart Modal -->
   <div id="cart-modal" class="modal hidden">
     <div class="modal-content">
@@ -199,10 +340,15 @@
   </div>
 
   <footer>
-    <p>© 2026 EcoTrade AI — Real-Time Spatial Vision, Email Quotes & Turn-by-Turn Pickup</p>
+    <p>© 2026 EcoTrade AI — Real-Time Spatial Vision, OTP Verified Accounts & CO₂ Impact Analytics</p>
+    <p style="margin-top:0.5rem;">
+      <a id="footer-whatsapp-link" href="https://chat.whatsapp.com/" target="_blank" rel="noopener noreferrer" style="color:#4ade80; font-weight:700; text-decoration:none;">
+        💬 Join the Official EcoTrade AI WhatsApp Community for Rate & Pickup Updates →
+      </a>
+    </p>
   </footer>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-  <script src="/static/script.js?v=3"></script>
+  <script src="/static/script.js?v=8"></script>
 </body>
 </html>

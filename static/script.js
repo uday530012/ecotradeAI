@@ -22,6 +22,9 @@ let autoScanInterval = null;
 let isScanning = false;
 let activeMode = "upload";
 
+let latestScannedImageBlob = null;
+let latestScannedFilename = "ecotrade_scan.jpg";
+
 let userCoords = { lat: 17.7231, lng: 83.3013 };
 let sellerCoords = { lat: 17.7231, lng: 83.3013 };
 
@@ -115,13 +118,18 @@ function captureAndAnalyzeWebcam() {
 
   canvas.toBlob(async (blob) => {
     if (!blob) return;
-    await sendImageToGemini(blob, "live-frame.jpg", "webcam-overlay");
+    latestScannedImageBlob = blob;
+    latestScannedFilename = "live-webcam-scan.jpg";
+    await sendImageToGemini(blob, latestScannedFilename, "webcam-overlay");
   }, "image/jpeg", 0.85);
 }
 
 async function handleFileUpload(event) {
   const file = event.target.files[0];
   if (!file) return;
+
+  latestScannedImageBlob = file;
+  latestScannedFilename = file.name;
 
   const wrapper = document.getElementById("upload-wrapper");
   const preview = document.getElementById("preview-img");
@@ -242,7 +250,7 @@ function recalculatePrice() {
   document.getElementById("predicted-price").textContent = `₹${ecoTotal}`;
 }
 
-// --- 2. SEND EMAIL DETAILS TO CUSTOMER ---
+// --- 2. SEND EMAIL DETAILS + ATTACHED SCANNED PHOTO ---
 async function sendDetailsToCustomer() {
   const emailInput = document.getElementById("customer-email");
   const statusEl = document.getElementById("email-status");
@@ -266,6 +274,10 @@ async function sendDetailsToCustomer() {
   formData.append("lat", sellerCoords.lat);
   formData.append("lng", sellerCoords.lng);
 
+  if (latestScannedImageBlob) {
+    formData.append("image", latestScannedImageBlob, latestScannedFilename);
+  }
+
   btn.disabled = true;
   btn.textContent = "⏳ Sending...";
   statusEl.textContent = "";
@@ -279,13 +291,15 @@ async function sendDetailsToCustomer() {
     if (!res.ok) throw new Error(result.detail || "Email failed");
 
     statusEl.style.color = "#15803d";
-    statusEl.textContent = `✅ Details & GPS map link sent to ${recipient}!`;
+    statusEl.textContent = result.attached_photo
+      ? `✅ Quote, GPS map link & scanned photo sent to ${recipient}!`
+      : `✅ Quote & GPS map link sent to ${recipient}!`;
   } catch (err) {
     statusEl.style.color = "#dc2626";
     statusEl.textContent = `⚠️ ${err.message}`;
   } finally {
     btn.disabled = false;
-    btn.textContent = "✉️ Send Details";
+    btn.textContent = "✉️ Send Photo & Quote";
   }
 }
 
@@ -417,7 +431,7 @@ function clearRoute() {
   setTimeout(() => map.invalidateSize(), 200);
 }
 
-// --- 5. DATABASE & MARKETPLACE ---
+// --- 5. DATABASE, MARKETPLACE & ENVIRONMENTAL IMPACT DASHBOARD ---
 async function publishListing() {
   const title = document.getElementById("item-title").value.trim() || "Recyclable Material Lot";
   const material = document.getElementById("material-type").value;
@@ -451,6 +465,71 @@ async function loadListings() {
   const res = await fetch("/api/listings");
   listings = await res.json();
   renderAll();
+}
+async function loadCommunityConfig() {
+  try {
+    const res = await fetch("/api/community-config");
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data.whatsapp_url) {
+      ["hero-whatsapp-btn", "floating-whatsapp-btn", "footer-whatsapp-link"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) el.href = data.whatsapp_url;
+      });
+    }
+  } catch (err) {
+    console.error("Could not load WhatsApp community link:", err);
+  }
+}
+
+loadCommunityConfig();
+
+async function loadImpactDashboard() {
+  try {
+    const res = await fetch("/api/impact");
+    const data = await res.json();
+
+    const totalKgEl = document.getElementById("impact-total-kg");
+    if (!totalKgEl) return;
+
+    totalKgEl.textContent = `${data.total_kg} kg`;
+    document.getElementById("impact-total-co2").textContent = `${data.total_co2_kg} kg`;
+    document.getElementById("impact-trees").textContent = `${data.trees_equivalent}`;
+    document.getElementById("impact-orders").textContent = `${data.total_orders}`;
+
+    const barsContainer = document.getElementById("impact-bars");
+    barsContainer.innerHTML = "";
+    const maxCo2 = Math.max(1, ...data.by_material.map(m => m.co2_kg));
+
+    data.by_material.forEach(item => {
+      const pct = Math.round((item.co2_kg / maxCo2) * 100);
+      const color = materialColors[item.material] || "#16a34a";
+      barsContainer.innerHTML += `
+        <div class="impact-bar-row">
+          <div class="impact-bar-header">
+            <span>${item.material} (${item.kg.toFixed(1)} kg recycled)</span>
+            <span>${item.co2_kg.toFixed(1)} kg CO₂ saved</span>
+          </div>
+          <div class="impact-bar-track">
+            <div class="impact-bar-fill" style="width:${pct}%; background:${color};"></div>
+          </div>
+        </div>
+      `;
+    });
+
+    const recentList = document.getElementById("recent-impact-list");
+    recentList.innerHTML = "";
+    data.recent_orders.forEach(order => {
+      recentList.innerHTML += `
+        <li>
+          <span><strong>${order.title}</strong> (${order.weight} kg)</span>
+          <span style="color:#15803d; font-weight:700;">-${order.co2_saved_kg} kg CO₂</span>
+        </li>
+      `;
+    });
+  } catch (err) {
+    console.error("Failed to load impact metrics:", err);
+  }
 }
 
 function renderAll() {
@@ -582,11 +661,239 @@ async function checkout() {
     body: JSON.stringify(ids)
   });
 
-  alert("🎉 Order confirmed! Turn-by-turn pickup route loaded on your map.");
+  alert("🎉 Order confirmed! CO₂ savings updated and turn-by-turn route loaded.");
   cart = [];
   updateCartUI();
   toggleCart();
   await loadListings();
+  await loadImpactDashboard();
 }
 
+// --- 6. EMAIL OTP AUTHENTICATION & 5-MINUTE FREE TRIAL ---
+const TRIAL_DURATION_MS = 5 * 60 * 1000;
+let trialInterval = null;
+let pendingSignupEmail = "";
+
+function openAuthModal(mode = "login") {
+  document.getElementById("auth-modal").classList.remove("hidden");
+  switchAuthTab(mode);
+}
+
+function switchAuthTab(mode) {
+  const loginForm = document.getElementById("login-form");
+  const signupForm = document.getElementById("signup-form");
+  const otpForm = document.getElementById("otp-verify-form");
+  const tabLogin = document.getElementById("auth-tab-login");
+  const tabSignup = document.getElementById("auth-tab-signup");
+
+  document.getElementById("login-error").classList.add("hidden");
+  document.getElementById("signup-error").classList.add("hidden");
+  document.getElementById("otp-error").classList.add("hidden");
+  otpForm.classList.add("hidden");
+
+  if (mode === "signup") {
+    signupForm.classList.remove("hidden");
+    loginForm.classList.add("hidden");
+    tabSignup.classList.add("active");
+    tabLogin.classList.remove("active");
+  } else {
+    loginForm.classList.remove("hidden");
+    signupForm.classList.add("hidden");
+    tabLogin.classList.add("active");
+    tabSignup.classList.remove("active");
+  }
+}
+
+function backToSignupForm() {
+  document.getElementById("otp-verify-form").classList.add("hidden");
+  document.getElementById("signup-form").classList.remove("hidden");
+  document.getElementById("otp-error").classList.add("hidden");
+}
+
+async function requestSignupOTP(event) {
+  event.preventDefault();
+  const errorEl = document.getElementById("signup-error");
+  const btn = document.getElementById("request-otp-btn");
+  errorEl.classList.add("hidden");
+
+  const fullName = document.getElementById("signup-name").value.trim();
+  const email = document.getElementById("signup-email").value.trim();
+  const role = document.getElementById("signup-role").value;
+  const password = document.getElementById("signup-password").value;
+
+  const formData = new FormData();
+  formData.append("full_name", fullName);
+  formData.append("email", email);
+  formData.append("role", role);
+  formData.append("password", password);
+
+  btn.disabled = true;
+  btn.textContent = "⏳ Verifying Email & Sending OTP...";
+
+  try {
+    const res = await fetch("/api/signup/request-otp", { method: "POST", body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Could not send verification OTP");
+
+    pendingSignupEmail = data.email;
+    document.getElementById("otp-target-email").textContent = pendingSignupEmail;
+    document.getElementById("signup-form").classList.add("hidden");
+    document.getElementById("otp-verify-form").classList.remove("hidden");
+    document.getElementById("signup-otp-code").value = "";
+    document.getElementById("signup-otp-code").focus();
+  } catch (err) {
+    errorEl.textContent = "⚠️ " + err.message;
+    errorEl.classList.remove("hidden");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "📩 Send Verification OTP to Email";
+  }
+}
+
+async function verifySignupOTP(event) {
+  event.preventDefault();
+  const errorEl = document.getElementById("otp-error");
+  const btn = document.getElementById("verify-otp-btn");
+  errorEl.classList.add("hidden");
+
+  const otpCode = document.getElementById("signup-otp-code").value.trim();
+  const formData = new FormData();
+  formData.append("email", pendingSignupEmail);
+  formData.append("otp", otpCode);
+
+  btn.disabled = true;
+  btn.textContent = "⏳ Verifying OTP...";
+
+  try {
+    const res = await fetch("/api/signup/verify-otp", { method: "POST", body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "OTP verification failed");
+
+    localStorage.setItem("ecotrade_user", JSON.stringify(data));
+    localStorage.removeItem("ecotrade_trial_end");
+    applyAccessGateState();
+  } catch (err) {
+    errorEl.textContent = "⚠️ " + err.message;
+    errorEl.classList.remove("hidden");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "✨ Verify OTP & Activate Account";
+  }
+}
+
+async function submitLogin(event) {
+  event.preventDefault();
+  const errorEl = document.getElementById("login-error");
+  errorEl.classList.add("hidden");
+
+  const formData = new FormData();
+  formData.append("email", document.getElementById("login-email").value.trim());
+  formData.append("password", document.getElementById("login-password").value);
+
+  try {
+    const res = await fetch("/api/login", { method: "POST", body: formData });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Login failed");
+
+    localStorage.setItem("ecotrade_user", JSON.stringify(data));
+    localStorage.removeItem("ecotrade_trial_end");
+    applyAccessGateState();
+  } catch (err) {
+    errorEl.textContent = "⚠️ " + err.message;
+    errorEl.classList.remove("hidden");
+  }
+}
+
+function logoutUser() {
+  localStorage.removeItem("ecotrade_user");
+  applyAccessGateState();
+}
+
+function startFiveMinuteTrial() {
+  if (localStorage.getItem("ecotrade_trial_used") === "true") {
+    alert("Your 5-minute free trial was already used on this browser. Please create a verified account to continue.");
+    return;
+  }
+  const expiresAt = Date.now() + TRIAL_DURATION_MS;
+  localStorage.setItem("ecotrade_trial_end", String(expiresAt));
+  localStorage.setItem("ecotrade_trial_used", "true");
+  applyAccessGateState();
+}
+
+function startTrialCountdown(expiresAt) {
+  if (trialInterval) clearInterval(trialInterval);
+
+  const updateTick = () => {
+    const remainingMs = expiresAt - Date.now();
+    if (remainingMs <= 0) {
+      clearInterval(trialInterval);
+      trialInterval = null;
+      localStorage.removeItem("ecotrade_trial_end");
+      document.getElementById("trial-banner").classList.add("hidden");
+      document.getElementById("trial-expired-alert").classList.remove("hidden");
+      applyAccessGateState();
+      return;
+    }
+
+    const totalSec = Math.ceil(remainingMs / 1000);
+    const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
+    const secs = String(totalSec % 60).padStart(2, "0");
+    document.getElementById("trial-timer").textContent = `${mins}:${secs}`;
+  };
+
+  updateTick();
+  trialInterval = setInterval(updateTick, 1000);
+}
+
+function applyAccessGateState() {
+  const userRaw = localStorage.getItem("ecotrade_user");
+  const trialEnd = parseInt(localStorage.getItem("ecotrade_trial_end") || "0", 10);
+  const trialUsed = localStorage.getItem("ecotrade_trial_used") === "true";
+
+  const authModal = document.getElementById("auth-modal");
+  const authButtons = document.getElementById("auth-buttons");
+  const userPill = document.getElementById("user-profile-pill");
+  const displayName = document.getElementById("user-display-name");
+  const trialBanner = document.getElementById("trial-banner");
+  const startTrialBtn = document.getElementById("start-trial-btn");
+  const sellerInput = document.getElementById("seller-info");
+
+  if (userRaw) {
+    const user = JSON.parse(userRaw);
+    if (trialInterval) clearInterval(trialInterval);
+    document.body.classList.remove("locked-screen");
+    authModal.classList.add("hidden");
+    trialBanner.classList.add("hidden");
+    authButtons.classList.add("hidden");
+    userPill.classList.remove("hidden");
+    displayName.textContent = `✅ ${user.full_name} (${user.role})`;
+    if (sellerInput && !sellerInput.value.trim()) {
+      sellerInput.value = `${user.full_name} (${user.role})`;
+    }
+    setTimeout(() => map.invalidateSize(), 200);
+  } else if (trialEnd > Date.now()) {
+    document.body.classList.remove("locked-screen");
+    authModal.classList.add("hidden");
+    trialBanner.classList.remove("hidden");
+    authButtons.classList.remove("hidden");
+    userPill.classList.add("hidden");
+    startTrialCountdown(trialEnd);
+    setTimeout(() => map.invalidateSize(), 200);
+  } else {
+    document.body.classList.add("locked-screen");
+    authModal.classList.remove("hidden");
+    trialBanner.classList.add("hidden");
+    authButtons.classList.remove("hidden");
+    userPill.classList.add("hidden");
+    if (trialUsed) {
+      startTrialBtn.disabled = true;
+      startTrialBtn.textContent = "⏱️ 5-Minute Trial Used (Create Account Above)";
+      startTrialBtn.style.opacity = "0.55";
+    }
+  }
+}
+
+// Initial Load
 loadListings();
+loadImpactDashboard();
+applyAccessGateState();
