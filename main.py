@@ -21,7 +21,7 @@ load_dotenv()
 app = FastAPI(title="EcoTrade AI — Full-Stack Vision, OTP Auth & Trial")
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
-DB_PATH = "ecotrade.db"
+DB_PATH = os.getenv("DB_PATH", "ecotrade.db")
 
 # Temporary in-memory store for pending OTP signups: { email: {otp, expires_at, full_name, role, password_hash} }
 PENDING_OTPS = {}
