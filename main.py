@@ -1,8 +1,13 @@
 import os
+import re
+import time
 import sqlite3
 import smtplib
+import hashlib
+import secrets
 from email.message import EmailMessage
-from typing import Literal, List
+from typing import Literal, List, Optional
+import dns.resolver
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, UploadFile, HTTPException
 from fastapi.staticfiles import StaticFiles
@@ -13,10 +18,19 @@ from google.genai import types
 
 load_dotenv()
 
-app = FastAPI(title="EcoTrade AI — Full-Stack Vision & Logistics")
+app = FastAPI(title="EcoTrade AI — Full-Stack Vision, OTP Auth & Trial")
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 DB_PATH = "ecotrade.db"
+
+# Temporary in-memory store for pending OTP signups: { email: {otp, expires_at, full_name, role, password_hash} }
+PENDING_OTPS = {}
+
+# Common disposable email domains to block during signup
+DISPOSABLE_DOMAINS = {
+    "mailinator.com", "tempmail.com", "guerrillamail.com", "10minutemail.com",
+    "yopmail.com", "throwawaymail.com", "trashmail.com", "fakeinbox.com"
+}
 
 MARKET_RATES = {
     "Plastic": 30,
@@ -24,6 +38,14 @@ MARKET_RATES = {
     "Metal": 90,
     "Glass": 12,
     "E-Waste": 150,
+}
+
+CO2_SAVINGS_PER_KG = {
+    "Plastic": 1.5,
+    "Paper": 1.1,
+    "Metal": 9.0,
+    "Glass": 0.3,
+    "E-Waste": 4.5,
 }
 
 GRADE_MULTIPLIERS = {
@@ -51,9 +73,92 @@ class AdvancedWasteAnalysis(BaseModel):
         description="List of individual recyclable objects or piles detected in the frame (up to 10)"
     )
 
+# --- SECURITY & EMAIL VALIDATION HELPERS ---
+def hash_password(password: str) -> str:
+    salt = secrets.token_hex(16)
+    pwd_hash = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000).hex()
+    return f"{salt}:{pwd_hash}"
+
+def verify_password(password: str, stored_hash: str) -> bool:
+    try:
+        salt, original_hash = stored_hash.split(":")
+        check_hash = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000).hex()
+        return secrets.compare_digest(check_hash, original_hash)
+    except Exception:
+        return False
+
+def validate_real_email(email: str) -> str:
+    clean_email = email.strip().lower()
+    pattern = r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$"
+    if not re.match(pattern, clean_email):
+        raise HTTPException(status_code=400, detail="Invalid email format. Please enter a valid email address.")
+
+    domain = clean_email.split("@")[1]
+    if domain in DISPOSABLE_DOMAINS:
+        raise HTTPException(status_code=400, detail="Disposable/temporary email addresses are not allowed.")
+
+    try:
+        mx_records = dns.resolver.resolve(domain, "MX")
+        if not mx_records:
+            raise HTTPException(status_code=400, detail=f"The email domain '{domain}' cannot receive emails.")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Could not verify email domain '{domain}'. Please check for typos (e.g., gmail.com)."
+        )
+
+    return clean_email
+
+def send_otp_email(recipient: str, full_name: str, otp_code: str):
+    smtp_user = os.getenv("SMTP_EMAIL")
+    smtp_pass = os.getenv("SMTP_APP_PASSWORD")
+    if not smtp_user or not smtp_pass:
+        raise HTTPException(
+            status_code=500,
+            detail="SMTP_EMAIL or SMTP_APP_PASSWORD is missing in .env to send verification OTP."
+        )
+
+    msg = EmailMessage()
+    msg["Subject"] = f"🔐 {otp_code} is your EcoTrade AI Verification Code"
+    msg["From"] = smtp_user
+    msg["To"] = recipient
+    msg.set_content(f"""Hello {full_name},
+
+Welcome to EcoTrade AI! Use the 6-digit One-Time Password (OTP) below to verify your email address and activate your account:
+
+    OTP Code: {otp_code}
+
+This code expires in 10 minutes. If you did not request this account, please ignore this email.
+
+— EcoTrade AI Security Team
+""")
+
+    try:
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
+            smtp.login(smtp_user, smtp_pass)
+            smtp.send_message(msg)
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to deliver OTP email: {str(e)}")
+
 def init_db():
     conn = sqlite3.connect(DB_PATH)
     cursor = conn.cursor()
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            full_name TEXT NOT NULL,
+            email TEXT UNIQUE NOT NULL,
+            role TEXT NOT NULL,
+            password_hash TEXT NOT NULL,
+            is_verified INTEGER DEFAULT 1,
+            session_token TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS listings (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -68,6 +173,19 @@ def init_db():
             lng REAL NOT NULL
         )
     """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS completed_orders (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            material TEXT NOT NULL,
+            weight REAL NOT NULL,
+            co2_saved_kg REAL NOT NULL,
+            eco_price INTEGER NOT NULL,
+            completed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
     cursor.execute("SELECT COUNT(*) FROM listings")
     if cursor.fetchone()[0] == 0:
         seed_data = [
@@ -81,12 +199,133 @@ def init_db():
                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             seed_data,
         )
+
+    cursor.execute("SELECT COUNT(*) FROM completed_orders")
+    if cursor.fetchone()[0] == 0:
+        seed_orders = [
+            ("Community PET Bottle Drive", "Plastic", 42.0, round(42.0 * 1.5, 2), 630),
+            ("Office Archive Cardboard Lot", "Paper", 65.0, round(65.0 * 1.1, 2), 585),
+            ("Workshop Aluminum Scrap", "Metal", 18.0, round(18.0 * 9.0, 2), 810),
+        ]
+        cursor.executemany(
+            "INSERT INTO completed_orders (title, material, weight, co2_saved_kg, eco_price) VALUES (?, ?, ?, ?, ?)",
+            seed_orders,
+        )
+
     conn.commit()
     conn.close()
 
 init_db()
 
-# 1. Real-Time AI Vision Analysis Endpoint
+# --- AUTHENTICATION ENDPOINTS (STEP 1: REQUEST OTP, STEP 2: VERIFY OTP, LOGIN) ---
+@app.post("/api/signup/request-otp")
+async def request_signup_otp(
+    full_name: str = Form(...),
+    email: str = Form(...),
+    role: str = Form("Household Seller"),
+    password: str = Form(...),
+):
+    if len(full_name.strip()) < 2:
+        raise HTTPException(status_code=400, detail="Please enter your full name or organization.")
+    if len(password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters long.")
+
+    # Validate email format + MX mail server existence
+    clean_email = validate_real_email(email)
+
+    # Check if account already exists
+    conn = sqlite3.connect(DB_PATH)
+    existing = conn.execute("SELECT id FROM users WHERE email = ?", (clean_email,)).fetchone()
+    conn.close()
+    if existing:
+        raise HTTPException(status_code=400, detail="An account with this email already exists. Please log in.")
+
+    # Generate 6-digit OTP valid for 10 minutes
+    otp_code = f"{secrets.randbelow(900000) + 100000}"
+    PENDING_OTPS[clean_email] = {
+        "otp": otp_code,
+        "expires_at": time.time() + 600,
+        "full_name": full_name.strip(),
+        "role": role,
+        "password_hash": hash_password(password),
+    }
+
+    send_otp_email(clean_email, full_name.strip(), otp_code)
+    return {"status": "otp_sent", "email": clean_email}
+
+@app.post("/api/signup/verify-otp")
+async def verify_signup_otp(
+    email: str = Form(...),
+    otp: str = Form(...),
+):
+    clean_email = email.strip().lower()
+    record = PENDING_OTPS.get(clean_email)
+
+    if not record:
+        raise HTTPException(status_code=400, detail="No pending verification found for this email. Please request a new OTP.")
+
+    if time.time() > record["expires_at"]:
+        del PENDING_OTPS[clean_email]
+        raise HTTPException(status_code=400, detail="OTP has expired. Please request a new code.")
+
+    if not secrets.compare_digest(otp.strip(), record["otp"]):
+        raise HTTPException(status_code=400, detail="Incorrect OTP code. Please check your email and try again.")
+
+    token = secrets.token_urlsafe(32)
+    conn = sqlite3.connect(DB_PATH)
+    cursor = conn.cursor()
+    try:
+        cursor.execute(
+            """INSERT INTO users (full_name, email, role, password_hash, is_verified, session_token)
+               VALUES (?, ?, ?, ?, 1, ?)""",
+            (record["full_name"], clean_email, record["role"], record["password_hash"], token),
+        )
+        conn.commit()
+        user_id = cursor.lastrowid
+    except sqlite3.IntegrityError:
+        conn.close()
+        raise HTTPException(status_code=400, detail="Email already registered.")
+    conn.close()
+
+    del PENDING_OTPS[clean_email]
+
+    return {
+        "id": user_id,
+        "full_name": record["full_name"],
+        "email": clean_email,
+        "role": record["role"],
+        "token": token,
+    }
+
+@app.post("/api/login")
+async def login_user(
+    email: str = Form(...),
+    password: str = Form(...),
+):
+    clean_email = email.strip().lower()
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+    cursor = conn.cursor()
+
+    user = cursor.execute("SELECT * FROM users WHERE email = ?", (clean_email,)).fetchone()
+    if not user or not verify_password(password, user["password_hash"]):
+        conn.close()
+        raise HTTPException(status_code=401, detail="Invalid email or password.")
+
+    token = secrets.token_urlsafe(32)
+    cursor.execute("UPDATE users SET session_token = ? WHERE id = ?", (token, user["id"]))
+    conn.commit()
+    conn.close()
+
+    return {
+        "id": user["id"],
+        "full_name": user["full_name"],
+        "email": user["email"],
+        "role": user["role"],
+        "token": token,
+    }
+
+# --- CORE AI VISION, EMAIL, LISTINGS & IMPACT ENDPOINTS ---
 @app.post("/api/analyze-waste")
 async def analyze_waste(image: UploadFile = File(...)):
     if not os.getenv("GEMINI_API_KEY"):
@@ -149,19 +388,19 @@ async def analyze_waste(image: UploadFile = File(...)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"AI Vision failed: {str(e)}")
 
-# 2. Send Waste Quote & Pickup Details to Customer Email
 @app.post("/api/send-email")
 async def send_customer_email(
     recipient_email: str = Form(...),
-    title: str = Form(...),
-    material: str = Form(...),
-    weight: float = Form(...),
+    title: str = Form("Recyclable Waste Lot"),
+    material: str = Form("Plastic"),
+    weight: float = Form(1.0),
     notes: str = Form(""),
-    seller: str = Form(...),
-    market_price: str = Form(...),
-    eco_price: str = Form(...),
+    seller: str = Form("EcoTrade Seller"),
+    market_price: str = Form("₹0"),
+    eco_price: str = Form("₹0"),
     lat: float = Form(17.7231),
     lng: float = Form(83.3013),
+    image: Optional[UploadFile] = File(None),
 ):
     smtp_user = os.getenv("SMTP_EMAIL")
     smtp_pass = os.getenv("SMTP_APP_PASSWORD")
@@ -173,19 +412,21 @@ async def send_customer_email(
         )
 
     maps_link = f"https://www.google.com/maps/search/?api=1&query={lat},{lng}"
+    co2_prevented = round(weight * CO2_SAVINGS_PER_KG.get(material, 1.2), 2)
 
     msg = EmailMessage()
-    msg["Subject"] = f"♻️ EcoTrade AI Waste Quote & Pickup Details: {title}"
+    msg["Subject"] = f"♻️ EcoTrade AI Waste Quote & Photo: {title}"
     msg["From"] = smtp_user
     msg["To"] = recipient_email
 
     body = f"""Hello,
 
-Here are your AI-verified recyclable waste details from EcoTrade AI:
+Here are your AI-verified recyclable waste details from EcoTrade AI (scanned photo attached):
 
 • Listing / Bundle Title: {title}
 • Primary Material: {material}
 • Estimated Total Weight: {weight} kg
+• Estimated CO2 Emissions Prevented: {co2_prevented} kg CO2e
 • AI Cleanliness & Sorting Note: {notes or "Standard recyclable condition"}
 
 Pricing Breakdown:
@@ -201,21 +442,36 @@ Thank you for recycling and reducing pollution with EcoTrade AI!
 """
     msg.set_content(body)
 
+    attached_photo = False
+    if image is not None:
+        img_bytes = await image.read()
+        if img_bytes:
+            content_type = image.content_type or "image/jpeg"
+            maintype, _, subtype = content_type.partition("/")
+            if not subtype:
+                maintype, subtype = "image", "jpeg"
+            filename = image.filename or f"ecotrade_scan.{subtype}"
+            msg.add_attachment(img_bytes, maintype=maintype, subtype=subtype, filename=filename)
+            attached_photo = True
+
     try:
         with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
             smtp.login(smtp_user, smtp_pass)
             smtp.send_message(msg)
-        return {"status": "sent", "recipient": recipient_email}
+        return {
+            "status": "sent",
+            "recipient": recipient_email,
+            "attached_photo": attached_photo,
+        }
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to send email: {str(e)}")
 
-# 3. Save Listing to SQLite
 @app.post("/api/listings")
 async def create_listing(
-    title: str = Form(...),
-    material: str = Form(...),
-    weight: float = Form(...),
-    seller: str = Form(...),
+    title: str = Form("Recyclable Waste Lot"),
+    material: str = Form("Plastic"),
+    weight: float = Form(1.0),
+    seller: str = Form("Local Household"),
     notes: str = Form(""),
     lat: float = Form(17.7231),
     lng: float = Form(83.3013),
@@ -237,7 +493,6 @@ async def create_listing(
     conn.close()
     return {"id": new_id, "message": "Listing saved"}
 
-# 4. Get All Listings
 @app.get("/api/listings")
 def get_listings():
     conn = sqlite3.connect(DB_PATH)
@@ -246,17 +501,82 @@ def get_listings():
     conn.close()
     return [dict(row) for row in rows]
 
-# 5. Checkout
 @app.post("/api/checkout")
 def checkout_items(item_ids: list[int]):
     conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
     cursor = conn.cursor()
-    cursor.executemany("DELETE FROM listings WHERE id = ?", [(i,) for i in item_ids])
+
+    for item_id in item_ids:
+        row = cursor.execute("SELECT * FROM listings WHERE id = ?", (item_id,)).fetchone()
+        if row:
+            co2_saved = round(row["weight"] * CO2_SAVINGS_PER_KG.get(row["material"], 1.2), 2)
+            cursor.execute(
+                """INSERT INTO completed_orders (title, material, weight, co2_saved_kg, eco_price)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (row["title"], row["material"], row["weight"], co2_saved, row["eco_price"]),
+            )
+            cursor.execute("DELETE FROM listings WHERE id = ?", (item_id,))
+
     conn.commit()
     conn.close()
     return {"status": "confirmed"}
 
+@app.get("/api/impact")
+def get_environmental_impact():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row
+
+    totals = conn.execute("""
+        SELECT 
+            COUNT(*) as total_orders,
+            COALESCE(SUM(weight), 0) as total_kg,
+            COALESCE(SUM(co2_saved_kg), 0) as total_co2_kg,
+            COALESCE(SUM(eco_price), 0) as total_value
+        FROM completed_orders
+    """).fetchone()
+
+    by_material_rows = conn.execute("""
+        SELECT 
+            material,
+            COALESCE(SUM(weight), 0) as kg,
+            COALESCE(SUM(co2_saved_kg), 0) as co2_kg
+        FROM completed_orders
+        GROUP BY material
+        ORDER BY co2_kg DESC
+    """).fetchall()
+
+    recent_rows = conn.execute("""
+        SELECT title, material, weight, co2_saved_kg, completed_at
+        FROM completed_orders
+        ORDER BY id DESC
+        LIMIT 5
+    """).fetchall()
+
+    conn.close()
+
+    total_kg = round(totals["total_kg"], 1)
+    total_co2 = round(totals["total_co2_kg"], 1)
+    trees_equivalent = round(total_co2 / 21.0, 1)
+
+    return {
+        "total_orders": totals["total_orders"],
+        "total_kg": total_kg,
+        "total_co2_kg": total_co2,
+        "trees_equivalent": trees_equivalent,
+        "by_material": [dict(r) for r in by_material_rows],
+        "recent_orders": [dict(r) for r in recent_rows],
+    }
+
 app.mount("/static", StaticFiles(directory="static"), name="static")
+@app.get("/api/community-config")
+def get_community_config():
+    return {
+        "whatsapp_url": os.getenv(
+            "WHATSAPP_COMMUNITY_URL",
+            "https://chat.whatsapp.com/IJdgFBqLxfwHsFSvPYsKzD?mode=gi_t"
+        )
+    }
 
 @app.get("/")
 def read_index():
