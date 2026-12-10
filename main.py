@@ -1,10 +1,13 @@
 import os
 import re
 import time
+import json
+import base64
 import sqlite3
 import smtplib
 import hashlib
 import secrets
+import urllib.request
 from email.message import EmailMessage
 from typing import Literal, List, Optional
 import dns.resolver
@@ -111,20 +114,38 @@ def validate_real_email(email: str) -> str:
 
     return clean_email
 
-def send_otp_email(recipient: str, full_name: str, otp_code: str):
-    smtp_user = os.getenv("SMTP_EMAIL")
-    smtp_pass = os.getenv("SMTP_APP_PASSWORD")
-    if not smtp_user or not smtp_pass:
-        raise HTTPException(
-            status_code=500,
-            detail="SMTP_EMAIL or SMTP_APP_PASSWORD is missing in .env to send verification OTP."
-        )
+def send_via_google_script(recipient: str, subject: str, body: str, attachment: Optional[dict] = None):
+    webhook_url = os.getenv("GMAIL_WEBHOOK_URL")
+    if not webhook_url:
+        raise HTTPException(status_code=500, detail="GMAIL_WEBHOOK_URL is missing in environment variables.")
 
-    msg = EmailMessage()
-    msg["Subject"] = f"🔐 {otp_code} is your EcoTrade AI Verification Code"
-    msg["From"] = smtp_user
-    msg["To"] = recipient
-    msg.set_content(f"""Hello {full_name},
+    payload = {
+        "to": recipient,
+        "subject": subject,
+        "body": body,
+    }
+    if attachment:
+        payload.update(attachment)
+
+    req = urllib.request.Request(
+        webhook_url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            result = json.loads(resp.read().decode("utf-8"))
+            if result.get("status") != "sent":
+                raise HTTPException(status_code=500, detail="Google Apps Script failed to send email.")
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to deliver email via Google Script: {str(e)}")
+
+def send_otp_email(recipient: str, full_name: str, otp_code: str):
+    subject = f"🔐 {otp_code} is your EcoTrade AI Verification Code"
+    body = f"""Hello {full_name},
 
 Welcome to EcoTrade AI! Use the 6-digit One-Time Password (OTP) below to verify your email address and activate your account:
 
@@ -133,7 +154,24 @@ Welcome to EcoTrade AI! Use the 6-digit One-Time Password (OTP) below to verify 
 This code expires in 10 minutes. If you did not request this account, please ignore this email.
 
 — EcoTrade AI Security Team
-""")
+"""
+    if os.getenv("GMAIL_WEBHOOK_URL"):
+        send_via_google_script(recipient, subject, body)
+        return
+
+    smtp_user = os.getenv("SMTP_EMAIL")
+    smtp_pass = os.getenv("SMTP_APP_PASSWORD")
+    if not smtp_user or not smtp_pass:
+        raise HTTPException(
+            status_code=500,
+            detail="GMAIL_WEBHOOK_URL or SMTP credentials are missing in environment variables."
+        )
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = smtp_user
+    msg["To"] = recipient
+    msg.set_content(body)
 
     try:
         with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
@@ -230,17 +268,14 @@ async def request_signup_otp(
     if len(password) < 6:
         raise HTTPException(status_code=400, detail="Password must be at least 6 characters long.")
 
-    # Validate email format + MX mail server existence
     clean_email = validate_real_email(email)
 
-    # Check if account already exists
     conn = sqlite3.connect(DB_PATH)
     existing = conn.execute("SELECT id FROM users WHERE email = ?", (clean_email,)).fetchone()
     conn.close()
     if existing:
         raise HTTPException(status_code=400, detail="An account with this email already exists. Please log in.")
 
-    # Generate 6-digit OTP valid for 10 minutes
     otp_code = f"{secrets.randbelow(900000) + 100000}"
     PENDING_OTPS[clean_email] = {
         "otp": otp_code,
@@ -402,57 +437,77 @@ async def send_customer_email(
     lng: float = Form(83.3013),
     image: Optional[UploadFile] = File(None),
 ):
-    smtp_user = os.getenv("SMTP_EMAIL")
-    smtp_pass = os.getenv("SMTP_APP_PASSWORD")
-
-    if not smtp_user or not smtp_pass:
-        raise HTTPException(
-            status_code=500,
-            detail="SMTP_EMAIL or SMTP_APP_PASSWORD is missing in your .env file."
-        )
-
     maps_link = f"https://www.google.com/maps/search/?api=1&query={lat},{lng}"
     co2_prevented = round(weight * CO2_SAVINGS_PER_KG.get(material, 1.2), 2)
-
-    msg = EmailMessage()
-    msg["Subject"] = f"♻️ EcoTrade AI Waste Quote & Photo: {title}"
-    msg["From"] = smtp_user
-    msg["To"] = recipient_email
+    subject = f"♻️ EcoTrade AI Waste Quote & Photo: {title}"
 
     body = f"""Hello,
 
 Here are your AI-verified recyclable waste details from EcoTrade AI (scanned photo attached):
 
-• Listing / Bundle Title: {title}
-• Primary Material: {material}
-• Estimated Total Weight: {weight} kg
-• Estimated CO2 Emissions Prevented: {co2_prevented} kg CO2e
-• AI Cleanliness & Sorting Note: {notes or "Standard recyclable condition"}
+- Listing / Bundle Title: {title}
+- Primary Material: {material}
+- Estimated Total Weight: {weight} kg
+- Estimated CO2 Emissions Prevented: {co2_prevented} kg CO2e
+- AI Cleanliness & Sorting Note: {notes or "Standard recyclable condition"}
 
 Pricing Breakdown:
-• Standard Market Value: {market_price}
-• EcoTrade AI Offer Price: {eco_price}
+- Standard Market Value: {market_price}
+- EcoTrade AI Offer Price: {eco_price}
 
 Pickup Location Details:
-• Seller / Location: {seller}
-• GPS Coordinates: {lat:.4f}, {lng:.4f}
-• Google Maps Pickup Pin: {maps_link}
+- Seller / Location: {seller}
+- GPS Coordinates: {lat:.4f}, {lng:.4f}
+- Google Maps Pickup Pin: {maps_link}
 
 Thank you for recycling and reducing pollution with EcoTrade AI!
 """
-    msg.set_content(body)
 
-    attached_photo = False
+    img_bytes = None
+    content_type = "image/jpeg"
+    filename = "ecotrade_scan.jpg"
     if image is not None:
         img_bytes = await image.read()
         if img_bytes:
             content_type = image.content_type or "image/jpeg"
-            maintype, _, subtype = content_type.partition("/")
-            if not subtype:
-                maintype, subtype = "image", "jpeg"
-            filename = image.filename or f"ecotrade_scan.{subtype}"
-            msg.add_attachment(img_bytes, maintype=maintype, subtype=subtype, filename=filename)
-            attached_photo = True
+            filename = image.filename or "ecotrade_scan.jpg"
+
+    if os.getenv("GMAIL_WEBHOOK_URL"):
+        attachment_data = None
+        if img_bytes:
+            attachment_data = {
+                "attachment_b64": base64.b64encode(img_bytes).decode("utf-8"),
+                "attachment_name": filename,
+                "attachment_mime": content_type,
+            }
+        send_via_google_script(recipient_email, subject, body, attachment_data)
+        return {
+            "status": "sent",
+            "recipient": recipient_email,
+            "attached_photo": bool(img_bytes),
+        }
+
+    smtp_user = os.getenv("SMTP_EMAIL")
+    smtp_pass = os.getenv("SMTP_APP_PASSWORD")
+    if not smtp_user or not smtp_pass:
+        raise HTTPException(
+            status_code=500,
+            detail="GMAIL_WEBHOOK_URL or SMTP credentials are missing in your environment variables."
+        )
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = smtp_user
+    msg["To"] = recipient_email
+    msg.set_content(body)
+
+    attached_photo = False
+    if img_bytes:
+        maintype, _, subtype = content_type.partition("/")
+        if not subtype:
+            maintype, subtype = "image", "jpeg"
+        msg.add_attachment(img_bytes, maintype=maintype, subtype=subtype, filename=filename)
+        attached_photo = True
 
     try:
         with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
@@ -568,7 +623,6 @@ def get_environmental_impact():
         "recent_orders": [dict(r) for r in recent_rows],
     }
 
-app.mount("/static", StaticFiles(directory="static"), name="static")
 @app.get("/api/community-config")
 def get_community_config():
     return {
@@ -577,6 +631,8 @@ def get_community_config():
             "https://chat.whatsapp.com/IJdgFBqLxfwHsFSvPYsKzD?mode=gi_t"
         )
     }
+
+app.mount("/static", StaticFiles(directory="static"), name="static")
 
 @app.get("/")
 def read_index():
