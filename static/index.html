@@ -2,353 +2,1553 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EcoTrade AI — Real-Time Vision, OTP Auth & CO2 Impact</title>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
-  <link rel="stylesheet" href="/static/style.css?v=8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>EcoTrade AI — AI-Powered Recyclable Waste Marketplace</title>
+  <style>
+    :root {
+      --green: #16a34a;
+      --green-dark: #15803d;
+      --green-light: #dcfce7;
+      --blue: #0ea5e9;
+      --blue-dark: #0284c7;
+      --slate-900: #0f172a;
+      --slate-700: #334155;
+      --slate-500: #64748b;
+      --slate-200: #e2e8f0;
+      --slate-100: #f1f5f9;
+      --bg: #f8fafc;
+      --red: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--slate-900);
+      min-height: 100vh;
+    }
+
+    /* --- AUTH GATE OVERLAY --- */
+    .auth-overlay {
+      position: fixed;
+      inset: 0;
+      background: linear-gradient(135deg, #064e3b 0%, #0f172a 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      z-index: 9999;
+      overflow-y: auto;
+    }
+
+    .auth-card {
+      background: #ffffff;
+      width: 100%;
+      max-width: 440px;
+      max-height: 94dvh;
+      overflow-y: auto;
+      border-radius: 20px;
+      padding: 24px 22px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
+    }
+
+    .auth-brand {
+      text-align: center;
+      margin-bottom: 16px;
+    }
+
+    .auth-brand h1 {
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+    }
+
+    .auth-brand .eco-text {
+      color: var(--green);
+    }
+
+    .auth-brand .ai-text {
+      color: var(--blue);
+    }
+
+    .auth-brand p {
+      font-size: 13.5px;
+      color: var(--slate-500);
+      margin-top: 6px;
+      line-height: 1.4;
+    }
+
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .auth-tab {
+      padding: 10px 8px;
+      border-radius: 10px;
+      border: 1px solid var(--slate-200);
+      background: #ffffff;
+      color: var(--slate-900);
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .auth-tab.active {
+      background: var(--green);
+      color: #ffffff;
+      border-color: var(--green);
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin-bottom: 5px;
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #f1f5f9;
+      font-size: 14px;
+      color: var(--slate-900);
+      outline: none;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    .form-control:focus {
+      border-color: var(--blue-dark);
+      background: #ffffff;
+    }
+
+    .forgot-link-row {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: -6px;
+      margin-bottom: 10px;
+    }
+
+    .forgot-link-btn {
+      background: none;
+      border: none;
+      color: var(--blue-dark);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 2px 0;
+      text-decoration: underline;
+    }
+
+    .forgot-link-btn:hover {
+      color: #0369a1;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 12px;
+      background: var(--green);
+      color: #ffffff;
+      border: none;
+      border-radius: 11px;
+      font-size: 14.5px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-primary:hover {
+      background: var(--green-dark);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.65;
+      cursor: not-allowed;
+    }
+
+    .auth-divider {
+      display: flex;
+      align-items: center;
+      text-align: center;
+      color: var(--slate-500);
+      font-size: 11.5px;
+      font-weight: 700;
+      margin: 14px 0 10px;
+    }
+
+    .auth-divider::before,
+    .auth-divider::after {
+      content: "";
+      flex: 1;
+      border-bottom: 1px solid var(--slate-200);
+    }
+
+    .auth-divider span {
+      padding: 0 10px;
+    }
+
+    .trial-btn-compact {
+      width: 100%;
+      padding: 8px 12px;
+      background: var(--blue);
+      color: #ffffff;
+      border: none;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      line-height: 1.3;
+      transition: background 0.15s;
+    }
+
+    .trial-btn-compact:hover {
+      background: var(--blue-dark);
+    }
+
+    .status-msg {
+      font-size: 12.5px;
+      font-weight: 600;
+      margin: 8px 0 10px;
+      line-height: 1.4;
+    }
+
+    .status-error {
+      color: var(--red);
+    }
+
+    .status-success {
+      color: var(--green);
+    }
+
+    /* --- MAIN APP NAVBAR --- */
+    .navbar {
+      background: #ffffff;
+      border-bottom: 1px solid var(--slate-200);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .nav-brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .nav-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .user-pill {
+      background: var(--green-light);
+      color: var(--green-dark);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .trial-pill {
+      background: #e0f2fe;
+      color: #0369a1;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .btn-sm {
+      padding: 7px 12px;
+      border-radius: 9px;
+      font-size: 12.5px;
+      font-weight: 700;
+      border: 1px solid var(--slate-200);
+      background: #ffffff;
+      color: var(--slate-900);
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .btn-whatsapp {
+      background: #22c55e;
+      color: #ffffff;
+      border-color: #22c55e;
+    }
+
+    /* --- CONTAINER & TABS --- */
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 18px 16px 48px;
+    }
+
+    .main-tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .main-tab {
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1px solid var(--slate-200);
+      background: #ffffff;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--slate-700);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .main-tab.active {
+      background: var(--slate-900);
+      color: #ffffff;
+      border-color: var(--slate-900);
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 18px;
+    }
+
+    .card {
+      background: #ffffff;
+      border: 1px solid var(--slate-200);
+      border-radius: 16px;
+      padding: 18px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+
+    .card h2 {
+      font-size: 17px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* --- SCANNER & BOUNDING BOX CANVAS --- */
+    .scanner-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .btn-blue {
+      background: var(--blue);
+      color: #ffffff;
+      border: none;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .btn-outline {
+      background: #ffffff;
+      color: var(--slate-900);
+      border: 1.5px solid #cbd5e1;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .preview-box {
+      position: relative;
+      width: 100%;
+      min-height: 240px;
+      background: #0f172a;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 12px;
+    }
+
+    .preview-box video,
+    .preview-box canvas {
+      max-width: 100%;
+      max-height: 380px;
+      display: block;
+    }
+
+    .preview-placeholder {
+      color: #94a3b8;
+      font-size: 13.5px;
+      text-align: center;
+      padding: 24px;
+    }
+
+    .result-banner {
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+
+    .price-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 10px 0;
+    }
+
+    .price-box {
+      background: #ffffff;
+      border: 1px solid var(--slate-200);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .price-box small {
+      display: block;
+      color: var(--slate-500);
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .price-box strong {
+      font-size: 18px;
+      color: var(--slate-900);
+    }
+
+    .detected-list {
+      list-style: none;
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .detected-list li {
+      background: #ffffff;
+      border: 1px solid var(--slate-200);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 12.5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* --- MARKETPLACE & IMPACT --- */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .filter-chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--slate-200);
+      background: #ffffff;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .filter-chip.active {
+      background: var(--green);
+      color: #ffffff;
+      border-color: var(--green);
+    }
+
+    .listings-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      gap: 14px;
+    }
+
+    .listing-card {
+      background: #ffffff;
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      padding: 15px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .kpi-card {
+      background: #ffffff;
+      border: 1px solid var(--slate-200);
+      border-radius: 14px;
+      padding: 16px;
+    }
+
+    .kpi-card span {
+      font-size: 12.5px;
+      color: var(--slate-500);
+      font-weight: 600;
+    }
+
+    .kpi-card h3 {
+      font-size: 24px;
+      margin-top: 4px;
+      color: var(--green-dark);
+    }
+
+    @media (max-width: 768px) {
+      .grid-2 {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .auth-card {
+        padding: 18px 14px;
+        border-radius: 16px;
+      }
+      .auth-brand h1 {
+        font-size: 22px;
+      }
+      .auth-brand p {
+        font-size: 12.5px;
+      }
+      .trial-btn-compact {
+        padding: 7px 10px;
+        font-size: 12px;
+      }
+      .navbar {
+        padding: 10px 12px;
+      }
+    }
+  </style>
 </head>
-<body class="locked-screen">
-  <!-- Sticky 5-Minute Free Trial Banner -->
-  <div id="trial-banner" class="trial-banner hidden">
-    <span>⏳ <strong>5-Minute Free Trial Active</strong> — Remaining Time: <strong id="trial-timer">05:00</strong></span>
-    <button type="button" class="trial-upgrade-btn" onclick="openAuthModal('signup')">Create Verified Account</button>
+<body>
+
+  <!-- ================= AUTHENTICATION MODAL ================= -->
+  <div id="authOverlay" class="auth-overlay">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <h1>♻️ <span class="eco-text">EcoTrade</span> <span class="ai-text">AI</span></h1>
+        <p>Sign in, verify a new account via Email OTP, or explore with a 5-minute free trial.</p>
+      </div>
+
+      <!-- Mode Tabs (Hidden while in Forgot Password view) -->
+      <div id="authTabsRow" class="auth-tabs">
+        <button type="button" id="loginTabBtn" class="auth-tab active" onclick="switchAuthTab('login')">Log In</button>
+        <button type="button" id="signupTabBtn" class="auth-tab" onclick="switchAuthTab('signup')">Create Account (OTP)</button>
+      </div>
+
+      <!-- 1. LOG IN FORM -->
+      <div id="loginFormSection">
+        <div class="form-group">
+          <label for="loginEmail">Email Address</label>
+          <input type="email" id="loginEmail" class="form-control" placeholder="you@example.com" />
+        </div>
+
+        <div class="form-group">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" class="form-control" placeholder="Enter your password" />
+        </div>
+
+        <div class="forgot-link-row">
+          <button type="button" class="forgot-link-btn" onclick="openForgotPassword()">
+            Forgot Password?
+          </button>
+        </div>
+
+        <p id="loginStatus" class="status-msg status-error"></p>
+
+        <button type="button" id="loginSubmitBtn" class="btn-primary" onclick="handleLogin()">
+          🔒 Log In to EcoTrade AI
+        </button>
+
+        <div class="auth-divider"><span>OR</span></div>
+
+        <button type="button" class="trial-btn-compact" onclick="startFreeTrial()">
+          ⏱️ Try Website Free for 5 Mins (No Signup)
+        </button>
+      </div>
+
+      <!-- 2. CREATE ACCOUNT (OTP) FORM -->
+      <div id="signupFormSection" style="display: none;">
+        <div class="form-group">
+          <label for="signupName">Full Name or Organization</label>
+          <input type="text" id="signupName" class="form-control" placeholder="e.g., GreenHome Society or Ravi Kumar" />
+        </div>
+
+        <div class="form-group">
+          <label for="signupEmail">Valid Email Address (Verified via OTP)</label>
+          <input type="email" id="signupEmail" class="form-control" placeholder="you@gmail.com" />
+        </div>
+
+        <div class="form-group">
+          <label for="signupRole">Account Role</label>
+          <select id="signupRole" class="form-control">
+            <option value="Household Seller (Sell Waste)">Household Seller (Sell Waste)</option>
+            <option value="Recycling Company / Collector (Buy Waste)">Recycling Company / Collector (Buy Waste)</option>
+            <option value="School / Institution / Office">School / Institution / Office</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="signupPassword">Create Password (min. 6 characters)</label>
+          <input type="password" id="signupPassword" class="form-control" placeholder="Create a strong password" />
+        </div>
+
+        <button type="button" id="sendSignupOtpBtn" class="btn-primary" onclick="requestSignupOtp()">
+          ✉️ Send Verification OTP to Email
+        </button>
+
+        <!-- OTP Verification Box -->
+        <div id="signupOtpBox" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
+          <div class="form-group">
+            <label for="signupOtpInput">Enter 6-Digit Email OTP</label>
+            <input type="text" id="signupOtpInput" class="form-control" maxlength="6" placeholder="123456" style="letter-spacing: 3px; font-weight: 700;" />
+          </div>
+          <button type="button" id="verifySignupOtpBtn" class="btn-primary" style="background: var(--blue-dark);" onclick="verifySignupOtp()">
+            ✅ Verify OTP & Activate Account
+          </button>
+        </div>
+
+        <p id="signupStatus" class="status-msg"></p>
+      </div>
+
+      <!-- 3. FORGOT PASSWORD (3-STEP OTP RESET) -->
+      <div id="forgotPasswordPanel" style="display: none;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <strong style="font-size: 15px; color: var(--slate-900);">🔑 Reset Password via OTP</strong>
+          <button type="button" onclick="closeForgotPassword()" style="background: none; border: none; color: var(--slate-500); font-size: 12.5px; font-weight: 700; cursor: pointer;">
+            ← Back to Log In
+          </button>
+        </div>
+
+        <!-- Step 1: Enter Registered Email -->
+        <div id="resetStep1">
+          <div class="form-group">
+            <label for="resetEmail">Registered Email Address</label>
+            <input type="email" id="resetEmail" class="form-control" placeholder="Enter your registered email" />
+          </div>
+          <button type="button" id="sendResetOtpBtn" class="btn-primary" onclick="requestPasswordResetOtp()">
+            📩 Send Reset OTP to Email
+          </button>
+        </div>
+
+        <!-- Step 2: Enter Received OTP -->
+        <div id="resetStep2" style="display: none; margin-top: 12px;">
+          <div class="form-group">
+            <label for="resetOtpInput">Enter 6-Digit Email OTP</label>
+            <input type="text" id="resetOtpInput" class="form-control" maxlength="6" placeholder="6-digit OTP code" style="letter-spacing: 3px; font-weight: 700;" />
+          </div>
+          <button type="button" id="verifyResetOtpBtn" class="btn-primary" style="background: var(--blue-dark);" onclick="verifyPasswordResetOtp()">
+            ✅ Verify OTP
+          </button>
+        </div>
+
+        <!-- Step 3: Set New Password -->
+        <div id="resetStep3" style="display: none; margin-top: 12px;">
+          <div class="form-group">
+            <label for="resetNewPassword">Create New Password (min. 6 characters)</label>
+            <input type="password" id="resetNewPassword" class="form-control" placeholder="Enter new password" />
+          </div>
+          <button type="button" id="saveNewPasswordBtn" class="btn-primary" onclick="submitNewPassword()">
+            🔒 Save New Password & Log In
+          </button>
+        </div>
+
+        <p id="resetStatusMsg" class="status-msg"></p>
+      </div>
+    </div>
   </div>
 
+  <!-- ================= MAIN APPLICATION SHELL ================= -->
   <header class="navbar">
-    <div class="logo">♻️ EcoTrade <span>AI</span></div>
-    <nav>
-      <a href="#ai-sell">Real-Time AI Vision</a>
-      <a href="#nearby-map">Pickup Navigation</a>
-      <a href="#marketplace">Marketplace</a>
-      <a href="#impact-dashboard">CO₂ Impact</a>
-    </nav>
+    <div class="nav-brand">
+      <span>♻️ <span style="color: var(--green);">EcoTrade</span> <span style="color: var(--blue);">AI</span></span>
+    </div>
     <div class="nav-actions">
-      <div id="auth-buttons" class="auth-controls">
-        <button type="button" class="btn-outline" onclick="openAuthModal('login')">Log In</button>
-        <button type="button" class="btn-solid" onclick="openAuthModal('signup')">Create Account</button>
-      </div>
-      <div id="user-profile-pill" class="user-pill hidden">
-        <span id="user-display-name">✅ Verified User</span>
-        <button type="button" class="logout-btn" onclick="logoutUser()">Logout</button>
-      </div>
-      <button type="button" class="cart-btn" onclick="toggleCart()">🛒 Cart (<span id="cart-count">0</span>)</button>
+      <span id="userBadge" class="user-pill">Guest</span>
+      <a id="whatsappCommunityBtn" href="https://chat.whatsapp.com/IJdgFBqLxfwHsFSvPYsKzD?mode=gi_t" target="_blank" rel="noopener" class="btn-sm btn-whatsapp">
+        💬 WhatsApp Community
+      </a>
+      <button type="button" class="btn-sm" onclick="logoutUser()">🚪 Sign Out</button>
     </div>
   </header>
 
-  <section class="hero">
-    <span class="badge">🌱 Live Object Detection • Photo Email Quotes • CO₂ Savings Tracker</span>
-    <h1>Real-Time AI Waste Vision & Smart Pickup</h1>
-    <p>Scan single or mixed waste piles with bounding-box detection, email the scanned photo & quote to buyers, navigate turn-by-turn, and track live CO₂ savings.</p>
-    <div class="hero-actions">
-      <a href="#ai-sell" class="btn primary">Launch Live Vision Scanner</a>
-      <a href="#impact-dashboard" class="btn secondary">View CO₂ Impact</a>
-      <a id="hero-whatsapp-btn" href="https://chat.whatsapp.com/" target="_blank" rel="noopener noreferrer" class="btn whatsapp-btn">
-        💬 Join WhatsApp Community
-      </a>
-    </div>
-  </section>
-
-  <!-- Real-Time AI Vision Scanner -->
-  <section id="ai-sell" class="section alt-bg">
-    <h2>Real-Time AI Waste Vision & Quality Grader</h2>
-    <p class="subtitle">Upload a mixed pile photo or toggle <strong>Live Auto-Scan</strong> to detect items with bounding boxes in real time.</p>
-    
-    <div class="ai-box">
-      <div class="camera-column">
-        <div class="mode-tabs">
-          <button type="button" class="tab-btn active" id="tab-upload" onclick="switchCaptureMode('upload')">📁 Upload Photo</button>
-          <button type="button" class="tab-btn" id="tab-webcam" onclick="switchCaptureMode('webcam')">📷 Live Vision Camera</button>
-        </div>
-
-        <div class="upload-area" id="upload-area">
-          <input type="file" id="waste-image" accept="image/*" onchange="handleFileUpload(event)" />
-          <div class="overlay-wrapper" id="upload-wrapper" hidden>
-            <img id="preview-img" alt="Waste Preview" />
-            <canvas id="upload-overlay" class="bbox-canvas"></canvas>
-          </div>
-          <p id="upload-prompt">📸 Click or Drop Single/Mixed Waste Photo Here</p>
-        </div>
-
-        <div class="webcam-area hidden" id="webcam-area">
-          <div class="overlay-wrapper">
-            <video id="webcam-video" autoplay playsinline></video>
-            <canvas id="webcam-overlay" class="bbox-canvas"></canvas>
-          </div>
-          <canvas id="webcam-capture-canvas" hidden></canvas>
-
-          <div class="webcam-controls">
-            <button type="button" class="btn primary" onclick="captureAndAnalyzeWebcam()">⚡ Snap Once</button>
-            <button type="button" class="btn gps-btn" id="auto-scan-btn" onclick="toggleAutoScan()">🔄 Start Live Auto-Scan</button>
-            <button type="button" class="btn danger" onclick="stopWebcam()">Stop</button>
-          </div>
-        </div>
-
-        <div id="ai-loader" class="loader hidden">🤖 Gemini Vision scanning objects & grading quality...</div>
-
-        <div id="detected-breakdown" class="breakdown-box hidden">
-          <div class="breakdown-header">
-            <strong>🔍 Detected Objects (<span id="detected-count">0</span>)</strong>
-            <span id="grade-badge" class="grade-pill">Grade A</span>
-          </div>
-          <ul id="detected-items-list" class="detected-list"></ul>
-        </div>
-      </div>
-
-      <div class="ai-form">
-        <label>AI Bundle / Listing Title</label>
-        <input type="text" id="item-title" placeholder="Scan or enter item title..." />
-
-        <div class="two-col">
-          <div>
-            <label>Primary Material</label>
-            <select id="material-type" onchange="recalculatePrice()">
-              <option value="Plastic">Plastic</option>
-              <option value="Paper">Paper</option>
-              <option value="Metal">Metal</option>
-              <option value="Glass">Glass</option>
-              <option value="E-Waste">E-Waste</option>
-            </select>
-          </div>
-          <div>
-            <label>Total Weight (kg)</label>
-            <input type="number" id="material-weight" value="2" step="0.2" min="0.2" oninput="recalculatePrice()" />
-          </div>
-        </div>
-
-        <label>AI Cleanliness Grade & Sorting Tip</label>
-        <input type="text" id="ai-notes" placeholder="AI quality grade & sorting tip..." />
-
-        <label>Seller Name & Pickup Location</label>
-        <div class="location-row">
-          <input type="text" id="seller-info" placeholder="e.g., Sister Nivedita School" />
-          <button type="button" class="btn gps-btn" onclick="detectSellerGPS()">📍 Use GPS</button>
-        </div>
-        <small id="gps-status" style="color:#15803d; display:block; margin-top:4px;">Default coordinates ready (click 📍 Use GPS for exact pin)</small>
-
-        <label>Send Quote & Scanned Photo to Customer Email</label>
-        <div class="location-row">
-          <input type="email" id="customer-email" placeholder="customer@example.com" />
-          <button type="button" class="btn email-btn" id="send-email-btn" onclick="sendDetailsToCustomer()">✉️ Send Photo & Quote</button>
-        </div>
-        <small id="email-status" style="color:#0369a1; display:block; margin-top:4px;">Attaches your scanned waste photo automatically when uploaded or snapped</small>
-
-        <div class="price-prediction">
-          <div>
-            <span>Standard Market Value:</span>
-            <del id="market-price">₹60</del>
-          </div>
-          <div class="eco-price">
-            <span id="discount-label">AI EcoTrade Price (50% OFF):</span>
-            <strong id="predicted-price">₹30</strong>
-          </div>
-        </div>
-
-        <button type="button" class="btn primary full-width" onclick="publishListing()">🚀 Save & Pin on Nearby Map</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- Nearby Seller Map & Turn-by-Turn Directions -->
-  <section id="nearby-map" class="section">
-    <div class="market-header">
-      <div>
-        <h2 style="text-align:left;">Nearby Seller Map & Turn-by-Turn Pickup</h2>
-        <p style="color:var(--muted);">Click <strong>🧭 Navigate</strong> on any pin or listing to draw the road route and turn directions.</p>
-      </div>
-      <div style="display:flex; gap:0.6rem; align-items:center; flex-wrap:wrap;">
-        <select id="radius-filter" onchange="renderAll()" style="padding:0.55rem; border-radius:8px; border:1px solid #cbd5e1;">
-          <option value="9999">All Distances</option>
-          <option value="5">Within 5 km</option>
-          <option value="15">Within 15 km</option>
-          <option value="50">Within 50 km</option>
-        </select>
-        <button type="button" class="btn primary" onclick="locateBuyer()">📍 Set My Pickup Origin</button>
-        <button type="button" class="btn danger hidden" id="clear-route-btn" onclick="clearRoute()">✖ Clear Route</button>
-      </div>
+  <main class="container">
+    <div class="main-tabs">
+      <button type="button" class="main-tab active" onclick="switchMainTab('scanner', this)">📸 AI Vision Scanner & Quote</button>
+      <button type="button" class="main-tab" onclick="switchMainTab('marketplace', this)">🗺️ Waste Marketplace & Pickup</button>
+      <button type="button" class="main-tab" onclick="switchMainTab('impact', this)">🌱 CO₂ & Environmental Impact</button>
     </div>
 
-    <div class="map-layout">
-      <div id="map" class="map-container"></div>
-      <div id="directions-panel" class="directions-panel hidden">
-        <div class="directions-header">
-          <div>
-            <span class="badge-green">🧭 Active Pickup Route</span>
-            <h3 id="route-target-title" style="margin-top:0.4rem;">Destination</h3>
-            <p id="route-summary" style="color:var(--primary-dark); font-weight:700; font-size:1.05rem;"></p>
-          </div>
-          <a id="external-gmaps-link" href="#" target="_blank" class="btn gps-btn" style="font-size:0.85rem;">↗ Open in Google Maps</a>
-        </div>
-        <ol id="directions-steps" class="steps-list"></ol>
-      </div>
-    </div>
-  </section>
-
-  <!-- Marketplace -->
-  <section id="marketplace" class="section alt-bg">
-    <div class="market-header">
-      <h2>Live Recyclable Marketplace (Sorted by Distance)</h2>
-      <div class="filters">
-        <button type="button" class="filter-btn active" onclick="filterItems('All', this)">All</button>
-        <button type="button" class="filter-btn" onclick="filterItems('Plastic', this)">Plastic</button>
-        <button type="button" class="filter-btn" onclick="filterItems('Paper', this)">Paper</button>
-        <button type="button" class="filter-btn" onclick="filterItems('Metal', this)">Metal</button>
-        <button type="button" class="filter-btn" onclick="filterItems('Glass', this)">Glass</button>
-        <button type="button" class="filter-btn" onclick="filterItems('E-Waste', this)">E-Waste</button>
-      </div>
-    </div>
-    <div class="grid-3" id="marketplace-grid"></div>
-  </section>
-
-  <!-- Environmental Impact & CO2 Savings Dashboard -->
-  <section id="impact-dashboard" class="section">
-    <h2>🌍 Environmental Impact & CO₂ Savings Dashboard</h2>
-    <p class="subtitle">Real-time landfill diversion and greenhouse gas prevention tracked across all completed EcoTrade pickups.</p>
-
-    <div class="kpi-grid">
-      <div class="kpi-card">
-        <span class="kpi-icon">⚖️</span>
-        <div class="kpi-value" id="impact-total-kg">0 kg</div>
-        <div class="kpi-label">Total Waste Diverted from Landfills</div>
-      </div>
-      <div class="kpi-card highlight">
-        <span class="kpi-icon">☁️</span>
-        <div class="kpi-value" id="impact-total-co2">0 kg</div>
-        <div class="kpi-label">CO₂ Emissions Prevented (CO₂e)</div>
-      </div>
-      <div class="kpi-card">
-        <span class="kpi-icon">🌳</span>
-        <div class="kpi-value" id="impact-trees">0</div>
-        <div class="kpi-label">Equivalent Mature Trees / Year</div>
-      </div>
-      <div class="kpi-card">
-        <span class="kpi-icon">🚚</span>
-        <div class="kpi-value" id="impact-orders">0</div>
-        <div class="kpi-label">Completed Recycling Pickups</div>
-      </div>
-    </div>
-
-    <div class="impact-split">
+    <!-- TAB 1: AI VISION SCANNER -->
+    <section id="tab-scanner" class="grid-2">
       <div class="card">
-        <h3>📊 CO₂ Prevented by Material Stream</h3>
-        <p style="font-size:0.88rem; color:var(--muted); margin-bottom:1rem;">Emission savings factors: Metal (9.0 kg/kg), E-Waste (4.5 kg/kg), Plastic (1.5 kg/kg), Paper (1.1 kg/kg), Glass (0.3 kg/kg).</p>
-        <div id="impact-bars" class="impact-bars"></div>
-      </div>
-
-      <div class="card">
-        <h3>✅ Recent Verified Pickups</h3>
-        <ul id="recent-impact-list" class="detected-list" style="margin-top:0.8rem;"></ul>
-      </div>
-    </div>
-  </section>
-
-  <!-- Floating Bottom-Right WhatsApp Community Button (Visible After Login) -->
-  <a id="floating-whatsapp-btn" href="https://chat.whatsapp.com/" target="_blank" rel="noopener noreferrer" class="floating-wa-btn" title="Join EcoTrade AI WhatsApp Community for Live Pickup & Rate Alerts">
-    <span class="wa-icon">💬</span>
-    <span class="wa-text">EcoTrade Community</span>
-  </a>
-
-  <!-- FULL-SCREEN LOGIN / OTP SIGNUP / 5-MINUTE TRIAL GATE -->
-  <div id="auth-modal" class="auth-backdrop">
-    <div class="auth-box">
-      <div style="text-align:center; margin-bottom:1rem;">
-        <div class="logo" style="font-size:1.7rem;">♻️ EcoTrade <span>AI</span></div>
-        <p id="auth-subtitle" style="color:var(--muted); font-size:0.9rem; margin-top:0.25rem;">
-          Sign in, verify a new account via Email OTP, or explore with a 5-minute free trial.
-        </p>
-      </div>
-
-      <div id="trial-expired-alert" class="trial-expired-box hidden">
-        ⏰ Your 5-minute free trial has ended! Please Log In or Create a Verified Account to continue.
-      </div>
-
-      <div class="mode-tabs">
-        <button type="button" class="tab-btn active" id="auth-tab-login" onclick="switchAuthTab('login')">Log In</button>
-        <button type="button" class="tab-btn" id="auth-tab-signup" onclick="switchAuthTab('signup')">Create Account (OTP)</button>
-      </div>
-
-      <!-- Login Form -->
-      <form id="login-form" class="ai-form" onsubmit="submitLogin(event)">
-        <label>Email Address</label>
-        <input type="email" id="login-email" placeholder="you@gmail.com" required />
-
-        <label>Password</label>
-        <input type="password" id="login-password" placeholder="Enter your password" required />
-
-        <p id="login-error" class="auth-error hidden"></p>
-        <button type="submit" class="btn primary full-width">🔓 Log In to EcoTrade AI</button>
-      </form>
-
-      <!-- Step 1: Create Account & Request Email OTP -->
-      <form id="signup-form" class="ai-form hidden" onsubmit="requestSignupOTP(event)">
-        <label>Full Name or Organization</label>
-        <input type="text" id="signup-name" placeholder="e.g., Uday Kalyan or GreenHome Society" required />
-
-        <label>Valid Email Address (Verified via OTP)</label>
-        <input type="email" id="signup-email" placeholder="you@gmail.com" required />
-
-        <label>Account Role</label>
-        <select id="signup-role">
-          <option value="Household Seller">Household (Sell Home Recyclables)</option>
-          <option value="Shop / Business">Shop / School (Sell Bulk Packaging)</option>
-          <option value="Recycling Buyer">Recycling Company / Collector (Buy Waste)</option>
-        </select>
-
-        <label>Create Password (min. 6 characters)</label>
-        <input type="password" id="signup-password" placeholder="Create a secure password" minlength="6" required />
-
-        <p id="signup-error" class="auth-error hidden"></p>
-        <button type="submit" id="request-otp-btn" class="btn primary full-width">📩 Send Verification OTP to Email</button>
-      </form>
-
-      <!-- Step 2: Enter 6-Digit Email OTP -->
-      <form id="otp-verify-form" class="ai-form hidden" onsubmit="verifySignupOTP(event)">
-        <div class="otp-info-banner">
-          ✅ We sent a 6-digit verification code to <strong id="otp-target-email"></strong>
+        <h2>📷 Live Webcam & Multi-Item AI Waste Scanner</h2>
+        <div class="scanner-controls">
+          <label class="btn-blue" style="display: inline-block;">
+            📁 Upload Waste Photo
+            <input type="file" id="wasteFileInput" accept="image/*" style="display: none;" onchange="handleFileUpload(event)" />
+          </label>
+          <button type="button" class="btn-outline" id="startCamBtn" onclick="startCamera()">🎥 Open Live Camera</button>
+          <button type="button" class="btn-primary" id="captureCamBtn" style="display: none; width: auto; padding: 10px 14px;" onclick="captureCameraFrame()">📸 Capture & Scan</button>
         </div>
 
-        <label>Enter 6-Digit OTP Code</label>
-        <input type="text" id="signup-otp-code" class="otp-input" maxlength="6" pattern="\d{6}" placeholder="123456" required />
+        <div class="preview-box">
+          <video id="webcamVideo" autoplay playsinline style="display: none;"></video>
+          <canvas id="scanCanvas" style="display: none;"></canvas>
+          <div id="previewPlaceholder" class="preview-placeholder">
+            Upload a recyclable waste photo or open your live camera to detect items, bounding boxes, weight, and EcoTrade pricing.
+          </div>
+        </div>
 
-        <p id="otp-error" class="auth-error hidden"></p>
-        <button type="submit" id="verify-otp-btn" class="btn primary full-width">✨ Verify OTP & Activate Account</button>
-        <button type="button" class="btn-link" onclick="backToSignupForm()">← Change Email or Resend OTP</button>
-      </form>
-
-      <!-- 5-Minute Free Trial Option -->
-      <div id="trial-option-box" class="trial-divider-box">
-        <span>OR</span>
-        <button type="button" id="start-trial-btn" class="btn gps-btn full-width" onclick="startFiveMinuteTrial()">
-          ⏱️ Try Website Free for 5 Minutes (No Signup)
+        <button type="button" id="analyzeBtn" class="btn-primary" onclick="runWasteAnalysis()" disabled>
+          ✨ Run Gemini AI Vision Detection
         </button>
+        <p id="scanStatus" class="status-msg"></p>
       </div>
-    </div>
-  </div>
 
-  <!-- Cart Modal -->
-  <div id="cart-modal" class="modal hidden">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h3>Your EcoTrade Cart</h3>
-        <button type="button" onclick="toggleCart()">✖</button>
+      <div class="card">
+        <h2>📊 AI Valuation, Marketplace Post & Email Quote</h2>
+        <div id="scanResultPanel" class="result-banner" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+            <strong id="resTitle" style="font-size: 15px;">Detected Waste Lot</strong>
+            <span id="resGradeBadge" class="badge">Grade A</span>
+          </div>
+          <p id="resNotes" style="font-size: 12.5px; color: var(--slate-700); margin-top: 6px;"></p>
+
+          <div class="price-row">
+            <div class="price-box">
+              <small>Standard Market Value</small>
+              <strong id="resMarketPrice">₹0</strong>
+            </div>
+            <div class="price-box" style="border-color: #86efac;">
+              <small>EcoTrade AI Offer (<span id="resWeight">0 kg</span>)</small>
+              <strong id="resEcoPrice" style="color: var(--green-dark);">₹0</strong>
+            </div>
+          </div>
+
+          <strong style="font-size: 12.5px;">Detected Items in Frame:</strong>
+          <ul id="resItemsList" class="detected-list"></ul>
+        </div>
+
+        <div class="form-group">
+          <label for="sellerLocationInput">Seller / Pickup Location Name</label>
+          <input type="text" id="sellerLocationInput" class="form-control" placeholder="e.g., MVP Colony, Visakhapatnam" />
+        </div>
+
+        <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+          <button type="button" class="btn-outline" style="flex: 1;" onclick="captureGPS()">📍 Pin Current GPS</button>
+          <span id="gpsCoordsText" style="font-size: 12px; color: var(--slate-500); align-self: center;">17.7231, 83.3013</span>
+        </div>
+
+        <button type="button" class="btn-primary" style="margin-bottom: 14px;" onclick="publishListing()">
+          🛒 Publish Lot to Live Marketplace
+        </button>
+
+        <div style="border-top: 1px solid var(--slate-200); padding-top: 12px;">
+          <div class="form-group">
+            <label for="quoteRecipientEmail">Send Automated Quote & Scanned Photo to Customer</label>
+            <input type="email" id="quoteRecipientEmail" class="form-control" placeholder="customer@gmail.com" />
+          </div>
+          <button type="button" id="sendQuoteBtn" class="btn-blue" style="width: 100%;" onclick="sendCustomerQuoteEmail()">
+            📧 Email Waste Quote + Attached Photo
+          </button>
+          <p id="quoteEmailStatus" class="status-msg"></p>
+        </div>
       </div>
-      <div id="cart-items"></div>
-      <div class="modal-footer">
-        <strong>Total: <span id="cart-total">₹0</span></strong>
-        <button type="button" class="btn primary" onclick="checkout()">Confirm & Start Pickup</button>
+    </section>
+
+    <!-- TAB 2: MARKETPLACE & PICKUP -->
+    <section id="tab-marketplace" style="display: none;">
+      <div class="card" style="margin-bottom: 16px;">
+        <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
+          <h2>♻️ Available Recyclable Waste Lots</h2>
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span id="cartSummary" style="font-size: 13px; font-weight: 700;">Cart: 0 items</span>
+            <button type="button" class="btn-primary" style="width: auto; padding: 8px 14px;" onclick="checkoutCart()">
+              ✅ Confirm Pickup Checkout
+            </button>
+          </div>
+        </div>
+        <div class="filter-bar" style="margin-top: 10px;">
+          <button type="button" class="filter-chip active" onclick="filterListings('All', this)">All Materials</button>
+          <button type="button" class="filter-chip" onclick="filterListings('Plastic', this)">Plastic</button>
+          <button type="button" class="filter-chip" onclick="filterListings('Paper', this)">Paper</button>
+          <button type="button" class="filter-chip" onclick="filterListings('Metal', this)">Metal</button>
+          <button type="button" class="filter-chip" onclick="filterListings('Glass', this)">Glass</button>
+          <button type="button" class="filter-chip" onclick="filterListings('E-Waste', this)">E-Waste</button>
+        </div>
+        <div id="listingsContainer" class="listings-grid"></div>
       </div>
-    </div>
-  </div>
+    </section>
 
-  <footer>
-    <p>© 2026 EcoTrade AI — Real-Time Spatial Vision, OTP Verified Accounts & CO₂ Impact Analytics</p>
-    <p style="margin-top:0.5rem;">
-      <a id="footer-whatsapp-link" href="https://chat.whatsapp.com/" target="_blank" rel="noopener noreferrer" style="color:#4ade80; font-weight:700; text-decoration:none;">
-        💬 Join the Official EcoTrade AI WhatsApp Community for Rate & Pickup Updates →
-      </a>
-    </p>
-  </footer>
+    <!-- TAB 3: ENVIRONMENTAL IMPACT DASHBOARD -->
+    <section id="tab-impact" style="display: none;">
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span>Completed Recycling Pickups</span>
+          <h3 id="kpiOrders">0</h3>
+        </div>
+        <div class="kpi-card">
+          <span>Total Waste Diverted</span>
+          <h3 id="kpiWeight">0 kg</h3>
+        </div>
+        <div class="kpi-card">
+          <span>CO₂ Emissions Prevented</span>
+          <h3 id="kpiCo2">0 kg</h3>
+        </div>
+        <div class="kpi-card">
+          <span>Equivalent Trees Saved</span>
+          <h3 id="kpiTrees">0</h3>
+        </div>
+      </div>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-  <script src="/static/script.js?v=8"></script>
+      <div class="grid-2">
+        <div class="card">
+          <h2>📊 CO₂ Savings by Material Category</h2>
+          <div id="impactByMaterial"></div>
+        </div>
+        <div class="card">
+          <h2>🕒 Recent Verified Recycling Orders</h2>
+          <ul id="recentOrdersList" class="detected-list"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // --- GLOBAL STATE ---
+    let currentUser = null;
+    let trialTimerInterval = null;
+    let currentScanFile = null;
+    let latestAnalysis = null;
+    let userLat = 17.7231;
+    let userLng = 83.3013;
+    let allListings = [];
+    let selectedMaterialFilter = "All";
+    let pickupCart = new Set();
+    let mediaStream = null;
+
+    // --- INITIALIZATION ---
+    window.addEventListener("DOMContentLoaded", () => {
+      loadCommunityConfig();
+      const savedUser = localStorage.getItem("ecotrade_user");
+      if (savedUser) {
+        try {
+          currentUser = JSON.parse(savedUser);
+          unlockApp(currentUser, false);
+        } catch (e) {
+          localStorage.removeItem("ecotrade_user");
+        }
+      }
+    });
+
+    async function loadCommunityConfig() {
+      try {
+        const res = await fetch("/api/community-config");
+        const data = await res.json();
+        if (data.whatsapp_url) {
+          document.getElementById("whatsappCommunityBtn").href = data.whatsapp_url;
+        }
+      } catch (e) {}
+    }
+
+    // --- AUTH TABS & FORGOT PASSWORD FLOW ---
+    function switchAuthTab(tab) {
+      document.getElementById("forgotPasswordPanel").style.display = "none";
+      document.getElementById("authTabsRow").style.display = "grid";
+
+      if (tab === "login") {
+        document.getElementById("loginTabBtn").classList.add("active");
+        document.getElementById("signupTabBtn").classList.remove("active");
+        document.getElementById("loginFormSection").style.display = "block";
+        document.getElementById("signupFormSection").style.display = "none";
+        document.getElementById("loginStatus").textContent = "";
+      } else {
+        document.getElementById("signupTabBtn").classList.add("active");
+        document.getElementById("loginTabBtn").classList.remove("active");
+        document.getElementById("signupFormSection").style.display = "block";
+        document.getElementById("loginFormSection").style.display = "none";
+        document.getElementById("signupStatus").textContent = "";
+      }
+    }
+
+    function openForgotPassword() {
+      const loginEmailVal = document.getElementById("loginEmail").value.trim();
+      if (loginEmailVal) {
+        document.getElementById("resetEmail").value = loginEmailVal;
+      }
+      document.getElementById("authTabsRow").style.display = "none";
+      document.getElementById("loginFormSection").style.display = "none";
+      document.getElementById("signupFormSection").style.display = "none";
+      document.getElementById("forgotPasswordPanel").style.display = "block";
+      document.getElementById("resetStep1").style.display = "block";
+      document.getElementById("resetStep2").style.display = "none";
+      document.getElementById("resetStep3").style.display = "none";
+      document.getElementById("resetStatusMsg").textContent = "";
+    }
+
+    function closeForgotPassword() {
+      switchAuthTab("login");
+    }
+
+    async function requestPasswordResetOtp() {
+      const email = document.getElementById("resetEmail").value.trim();
+      const statusEl = document.getElementById("resetStatusMsg");
+      const btn = document.getElementById("sendResetOtpBtn");
+      if (!email) {
+        statusEl.className = "status-msg status-error";
+        statusEl.textContent = "⚠️ Please enter your registered email address.";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Sending OTP...";
+      statusEl.textContent = "";
+
+      try {
+        const fd = new FormData();
+        fd.append("email", email);
+        const res = await fetch("/api/password/request-otp", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to send reset OTP.");
+
+        statusEl.className = "status-msg status-success";
+        statusEl.textContent = "✅ OTP sent! Check your email inbox and enter the 6-digit code below.";
+        document.getElementById("resetStep2").style.display = "block";
+      } catch (err) {
+        statusEl.className = "status-msg status-error";
+        statusEl.textContent = "⚠️ " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "📩 Send Reset OTP to Email";
+      }
+    }
+
+    async function verifyPasswordResetOtp() {
+      const email = document.getElementById("resetEmail").value.trim();
+      const otp = document.getElementById("resetOtpInput").value.trim();
+      const statusEl = document.getElementById("resetStatusMsg");
+      const btn = document.getElementById("verifyResetOtpBtn");
+
+      if (otp.length !== 6) {
+        statusEl.className = "status-msg status-error";
+        statusEl.textContent = "⚠️ Please enter the 6-digit OTP code from your email.";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Verifying...";
+
+      try {
+        const fd = new FormData();
+        fd.append("email", email);
+        fd.append("otp", otp);
+        const res = await fetch("/api/password/verify-otp", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Invalid OTP code.");
+
+        statusEl.className = "status-msg status-success";
+        statusEl.textContent = "✅ OTP verified! Now create your new password below.";
+        document.getElementById("resetStep3").style.display = "block";
+      } catch (err) {
+        statusEl.className = "status-msg status-error";
+        statusEl.textContent = "⚠️ " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✅ Verify OTP";
+      }
+    }
+
+    async function submitNewPassword() {
+      const email = document.getElementById("resetEmail").value.trim();
+      const otp = document.getElementById("resetOtpInput").value.trim();
+      const newPassword = document.getElementById("resetNewPassword").value;
+      const statusEl = document.getElementById("resetStatusMsg");
+      const btn = document.getElementById("saveNewPasswordBtn");
+
+      if (newPassword.length < 6) {
+        statusEl.className = "status-msg status-error";
+        statusEl.textContent = "⚠️ New password must be at least 6 characters long.";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Updating Password...";
+
+      try {
+        const fd = new FormData();
+        fd.append("email", email);
+        fd.append("otp", otp);
+        fd.append("new_password", newPassword);
+        const res = await fetch("/api/password/reset", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Could not update password.");
+
+        statusEl.className = "status-msg status-success";
+        statusEl.textContent = "✅ Password updated! Redirecting to Log In...";
+        setTimeout(() => {
+          closeForgotPassword();
+          document.getElementById("loginEmail").value = email;
+          document.getElementById("loginPassword").value = "";
+        }, 1000);
+      } catch (err) {
+        statusEl.className = "status-msg status-error";
+        statusEl.textContent = "⚠️ " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🔒 Save New Password & Log In";
+      }
+    }
+
+    // --- LOGIN & SIGNUP OTP HANDLERS ---
+    async function handleLogin() {
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = document.getElementById("loginPassword").value;
+      const statusEl = document.getElementById("loginStatus");
+      const btn = document.getElementById("loginSubmitBtn");
+
+      if (!email || !password) {
+        statusEl.textContent = "⚠️ Please enter both email and password.";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Signing In...";
+      statusEl.textContent = "";
+
+      try {
+        const fd = new FormData();
+        fd.append("email", email);
+        fd.append("password", password);
+        const res = await fetch("/api/login", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Invalid email or password.");
+
+        localStorage.setItem("ecotrade_user", JSON.stringify(data));
+        unlockApp(data, false);
+      } catch (err) {
+        statusEl.textContent = "⚠️ " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🔒 Log In to EcoTrade AI";
+      }
+    }
+
+    async function requestSignupOtp() {
+      const fullName = document.getElementById("signupName").value.trim();
+      const email = document.getElementById("signupEmail").value.trim();
+      const role = document.getElementById("signupRole").value;
+      const password = document.getElementById("signupPassword").value;
+      const statusEl = document.getElementById("signupStatus");
+      const btn = document.getElementById("sendSignupOtpBtn");
+
+      btn.disabled = true;
+      btn.textContent = "Sending OTP...";
+      statusEl.textContent = "";
+
+      try {
+        const fd = new FormData();
+        fd.append("full_name", fullName);
+        fd.append("email", email);
+        fd.append("role", role);
+        fd.append("password", password);
+
+        const res = await fetch("/api/signup/request-otp", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to send OTP.");
+
+        statusEl.className = "status-msg status-success";
+        statusEl.textContent = "✅ 6-digit OTP sent to " + data.email + ". Check your inbox!";
+        document.getElementById("signupOtpBox").style.display = "block";
+      } catch (err) {
+        statusEl.className = "status-msg status-error";
+        statusEl.textContent = "⚠️ " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✉️ Send Verification OTP to Email";
+      }
+    }
+
+    async function verifySignupOtp() {
+      const email = document.getElementById("signupEmail").value.trim();
+      const otp = document.getElementById("signupOtpInput").value.trim();
+      const statusEl = document.getElementById("signupStatus");
+      const btn = document.getElementById("verifySignupOtpBtn");
+
+      btn.disabled = true;
+      btn.textContent = "Verifying OTP...";
+
+      try {
+        const fd = new FormData();
+        fd.append("email", email);
+        fd.append("otp", otp);
+
+        const res = await fetch("/api/signup/verify-otp", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "OTP verification failed.");
+
+        localStorage.setItem("ecotrade_user", JSON.stringify(data));
+        unlockApp(data, false);
+      } catch (err) {
+        statusEl.className = "status-msg status-error";
+        statusEl.textContent = "⚠️ " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✅ Verify OTP & Activate Account";
+      }
+    }
+
+    function startFreeTrial() {
+      const guestUser = { full_name: "5-Min Trial Guest", role: "Trial Explorer" };
+      unlockApp(guestUser, true);
+    }
+
+    function unlockApp(user, isTrial) {
+      currentUser = user;
+      document.getElementById("authOverlay").style.display = "none";
+      const badge = document.getElementById("userBadge");
+
+      if (trialTimerInterval) clearInterval(trialTimerInterval);
+
+      if (isTrial) {
+        let secondsLeft = 300;
+        badge.className = "trial-pill";
+        badge.textContent = "⏱️ Trial: 05:00";
+        trialTimerInterval = setInterval(() => {
+          secondsLeft--;
+          const m = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
+          const s = String(secondsLeft % 60).padStart(2, "0");
+          badge.textContent = `⏱️ Trial: ${m}:${s}`;
+          if (secondsLeft <= 0) {
+            clearInterval(trialTimerInterval);
+            alert("Your 5-minute free trial has ended. Please log in or create a free account to continue.");
+            logoutUser();
+          }
+        }, 1000);
+      } else {
+        badge.className = "user-pill";
+        badge.textContent = `👤 ${user.full_name}`;
+        document.getElementById("sellerLocationInput").value = user.full_name;
+      }
+
+      loadListings();
+      loadImpact();
+    }
+
+    function logoutUser() {
+      if (trialTimerInterval) clearInterval(trialTimerInterval);
+      localStorage.removeItem("ecotrade_user");
+      currentUser = null;
+      document.getElementById("authOverlay").style.display = "flex";
+      switchAuthTab("login");
+    }
+
+    // --- MAIN DASHBOARD NAVIGATION ---
+    function switchMainTab(tabName, btnEl) {
+      document.querySelectorAll(".main-tab").forEach(b => b.classList.remove("active"));
+      btnEl.classList.add("active");
+      document.getElementById("tab-scanner").style.display = tabName === "scanner" ? "grid" : "none";
+      document.getElementById("tab-marketplace").style.display = tabName === "marketplace" ? "block" : "none";
+      document.getElementById("tab-impact").style.display = tabName === "impact" ? "block" : "none";
+
+      if (tabName === "marketplace") loadListings();
+      if (tabName === "impact") loadImpact();
+    }
+
+    // --- CAMERA & IMAGE SCANNER ---
+    function handleFileUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      stopCamera();
+      currentScanFile = file;
+      drawImageOnCanvas(file);
+      document.getElementById("analyzeBtn").disabled = false;
+    }
+
+    function drawImageOnCanvas(fileOrBlob, boxes = []) {
+      const canvas = document.getElementById("scanCanvas");
+      const ctx = canvas.getContext("2d");
+      const img = new Image();
+      img.onload = () => {
+        canvas.width = img.width;
+        canvas.height = img.height;
+        ctx.drawImage(img, 0, 0);
+
+        // Draw AI 2D bounding boxes if present
+        boxes.forEach((item) => {
+          if (!item.box_2d || item.box_2d.length !== 4) return;
+          const [ymin, xmin, ymax, xmax] = item.box_2d;
+          const x = (xmin / 1000) * canvas.width;
+          const y = (ymin / 1000) * canvas.height;
+          const w = ((xmax - xmin) / 1000) * canvas.width;
+          const h = ((ymax - ymin) / 1000) * canvas.height;
+
+          ctx.strokeStyle = "#22c55e";
+          ctx.lineWidth = Math.max(3, canvas.width / 220);
+          ctx.strokeRect(x, y, w, h);
+
+          const labelText = `${item.label} (${item.estimated_weight_kg}kg)`;
+          ctx.font = `bold ${Math.max(14, Math.round(canvas.width / 38))}px sans-serif`;
+          const textWidth = ctx.measureText(labelText).width;
+          ctx.fillStyle = "#16a34a";
+          ctx.fillRect(x, Math.max(0, y - 28), textWidth + 12, 26);
+          ctx.fillStyle = "#ffffff";
+          ctx.fillText(labelText, x + 6, Math.max(18, y - 9));
+        });
+
+        canvas.style.display = "block";
+        document.getElementById("previewPlaceholder").style.display = "none";
+      };
+      img.src = URL.createObjectURL(fileOrBlob);
+    }
+
+    async function startCamera() {
+      const video = document.getElementById("webcamVideo");
+      const canvas = document.getElementById("scanCanvas");
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        video.srcObject = mediaStream;
+        video.style.display = "block";
+        canvas.style.display = "none";
+        document.getElementById("previewPlaceholder").style.display = "none";
+        document.getElementById("captureCamBtn").style.display = "inline-block";
+      } catch (err) {
+        alert("Camera access denied or unavailable: " + err.message);
+      }
+    }
+
+    function stopCamera() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach(t => t.stop());
+        mediaStream = null;
+      }
+      document.getElementById("webcamVideo").style.display = "none";
+      document.getElementById("captureCamBtn").style.display = "none";
+    }
+
+    function captureCameraFrame() {
+      const video = document.getElementById("webcamVideo");
+      const canvas = document.getElementById("scanCanvas");
+      canvas.width = video.videoWidth || 640;
+      canvas.height = video.videoHeight || 480;
+      canvas.getContext("2d").drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      canvas.toBlob((blob) => {
+        currentScanFile = new File([blob], "webcam_waste_scan.jpg", { type: "image/jpeg" });
+        stopCamera();
+        canvas.style.display = "block";
+        document.getElementById("analyzeBtn").disabled = false;
+        runWasteAnalysis();
+      }, "image/jpeg", 0.9);
+    }
+
+    async function runWasteAnalysis() {
+      if (!currentScanFile) return;
+      const btn = document.getElementById("analyzeBtn");
+      const statusEl = document.getElementById("scanStatus");
+
+      btn.disabled = true;
+      btn.textContent = "⏳ Analyzing with Gemini AI Vision...";
+      statusEl.textContent = "";
+
+      try {
+        const fd = new FormData();
+        fd.append("image", currentScanFile);
+        const res = await fetch("/api/analyze-waste", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "AI Vision analysis failed.");
+
+        latestAnalysis = data;
+        drawImageOnCanvas(currentScanFile, data.detected_items || []);
+
+        document.getElementById("resTitle").textContent = data.bundle_title;
+        document.getElementById("resGradeBadge").textContent = data.quality_grade;
+        document.getElementById("resNotes").textContent = data.recyclability_notes;
+        document.getElementById("resMarketPrice").textContent = "₹" + data.market_price;
+        document.getElementById("resEcoPrice").textContent = "₹" + data.eco_price;
+        document.getElementById("resWeight").textContent = data.total_weight_kg + " kg";
+
+        const listEl = document.getElementById("resItemsList");
+        listEl.innerHTML = "";
+        (data.detected_items || []).forEach(it => {
+          const li = document.createElement("li");
+          li.innerHTML = `<span><strong>${it.label}</strong> (${it.material_type})</span><span>${it.estimated_weight_kg} kg</span>`;
+          listEl.appendChild(li);
+        });
+
+        document.getElementById("scanResultPanel").style.display = "block";
+        statusEl.className = "status-msg status-success";
+        statusEl.textContent = "✅ AI detection complete!";
+      } catch (err) {
+        statusEl.className = "status-msg status-error";
+        statusEl.textContent = "⚠️ " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "✨ Run Gemini AI Vision Detection";
+      }
+    }
+
+    function captureGPS() {
+      const gpsText = document.getElementById("gpsCoordsText");
+      if (!navigator.geolocation) {
+        gpsText.textContent = "GPS unsupported";
+        return;
+      }
+      gpsText.textContent = "Locating...";
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          userLat = pos.coords.latitude;
+          userLng = pos.coords.longitude;
+          gpsText.textContent = `${userLat.toFixed(4)}, ${userLng.toFixed(4)}`;
+        },
+        () => {
+          gpsText.textContent = `${userLat.toFixed(4)}, ${userLng.toFixed(4)} (Default)`;
+        }
+      );
+    }
+
+    async function publishListing() {
+      const title = latestAnalysis ? latestAnalysis.bundle_title : "Mixed Recyclable Lot";
+      const material = latestAnalysis ? latestAnalysis.primary_material : "Plastic";
+      const weight = latestAnalysis ? latestAnalysis.total_weight_kg : 5.0;
+      const notes = latestAnalysis ? `${latestAnalysis.quality_grade} • ${latestAnalysis.recyclability_notes}` : "Sorted clean lot";
+      const seller = document.getElementById("sellerLocationInput").value.trim() || "Local Household";
+
+      const fd = new FormData();
+      fd.append("title", title);
+      fd.append("material", material);
+      fd.append("weight", weight);
+      fd.append("seller", seller);
+      fd.append("notes", notes);
+      fd.append("lat", userLat);
+      fd.append("lng", userLng);
+
+      const res = await fetch("/api/listings", { method: "POST", body: fd });
+      if (res.ok) {
+        alert("✅ Waste lot published to the EcoTrade AI Marketplace!");
+        loadListings();
+      }
+    }
+
+    async function sendCustomerQuoteEmail() {
+      const recipient = document.getElementById("quoteRecipientEmail").value.trim();
+      const statusEl = document.getElementById("quoteEmailStatus");
+      const btn = document.getElementById("sendQuoteBtn");
+
+      if (!recipient) {
+        statusEl.className = "status-msg status-error";
+        statusEl.textContent = "⚠️ Enter a customer email address first.";
+        return;
+      }
+
+      btn.disabled = true;
+      btn.textContent = "Sending Quote Email...";
+      statusEl.textContent = "";
+
+      try {
+        const fd = new FormData();
+        fd.append("recipient_email", recipient);
+        fd.append("title", latestAnalysis ? latestAnalysis.bundle_title : "Recyclable Waste Lot");
+        fd.append("material", latestAnalysis ? latestAnalysis.primary_material : "Plastic");
+        fd.append("weight", latestAnalysis ? latestAnalysis.total_weight_kg : 1.0);
+        fd.append("notes", latestAnalysis ? latestAnalysis.recyclability_notes : "");
+        fd.append("seller", document.getElementById("sellerLocationInput").value.trim() || "EcoTrade Seller");
+        fd.append("market_price", latestAnalysis ? "₹" + latestAnalysis.market_price : "₹30");
+        fd.append("eco_price", latestAnalysis ? "₹" + latestAnalysis.eco_price : "₹15");
+        fd.append("lat", userLat);
+        fd.append("lng", userLng);
+        if (currentScanFile) {
+          fd.append("image", currentScanFile);
+        }
+
+        const res = await fetch("/api/send-email", { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Failed to send email.");
+
+        statusEl.className = "status-msg status-success";
+        statusEl.textContent = `✅ Quote email${data.attached_photo ? " with scanned photo" : ""} sent to ${recipient}!`;
+      } catch (err) {
+        statusEl.className = "status-msg status-error";
+        statusEl.textContent = "⚠️ " + err.message;
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "📧 Email Waste Quote + Attached Photo";
+      }
+    }
+
+    // --- MARKETPLACE & CHECKOUT ---
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371;
+      const dLat = ((lat2 - lat1) * Math.PI) / 180;
+      const dLon = ((lon2 - lon1) * Math.PI) / 180;
+      const a =
+        Math.sin(dLat / 2) ** 2 +
+        Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLon / 2) ** 2;
+      return (R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))).toFixed(1);
+    }
+
+    async function loadListings() {
+      const res = await fetch("/api/listings");
+      allListings = await res.json();
+      renderListings();
+    }
+
+    function filterListings(material, btnEl) {
+      selectedMaterialFilter = material;
+      document.querySelectorAll(".filter-chip").forEach(c => c.classList.remove("active"));
+      btnEl.classList.add("active");
+      renderListings();
+    }
+
+    function renderListings() {
+      const container = document.getElementById("listingsContainer");
+      const filtered = selectedMaterialFilter === "All"
+        ? allListings
+        : allListings.filter(item => item.material === selectedMaterialFilter);
+
+      if (filtered.length === 0) {
+        container.innerHTML = "<p style='color: var(--slate-500); font-size: 13.5px;'>No waste lots available in this category yet.</p>";
+        return;
+      }
+
+      container.innerHTML = filtered.map(item => {
+        const dist = haversineKm(userLat, userLng, item.lat, item.lng);
+        const mapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${item.lat},${item.lng}`;
+        const inCart = pickupCart.has(item.id);
+        return `
+          <div class="listing-card">
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <span class="badge">${item.material} • ${item.weight} kg</span>
+                <span style="font-size:12px; color:var(--slate-500);">📍 ${dist} km away</span>
+              </div>
+              <h3 style="font-size:15.5px; margin-bottom:4px;">${item.title}</h3>
+              <p style="font-size:12.5px; color:var(--slate-700); margin-bottom:6px;">${item.notes || ""}</p>
+              <p style="font-size:12px; color:var(--slate-500);">Seller: ${item.seller}</p>
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; align-items:center; margin:8px 0;">
+                <span style="font-size:12px; text-decoration:line-through; color:var(--slate-500);">Market: ₹${item.market_price}</span>
+                <strong style="font-size:16px; color:var(--green-dark);">EcoPrice: ₹${item.eco_price}</strong>
+              </div>
+              <div style="display:flex; gap:8px;">
+                <a href="${mapsUrl}" target="_blank" rel="noopener" class="btn-sm" style="flex:1; justify-content:center;">🧭 Navigate</a>
+                <button type="button" class="btn-sm" style="flex:1; justify-content:center; background:${inCart ? "#dcfce7" : "#0f172a"}; color:${inCart ? "#15803d" : "#fff"};" onclick="toggleCart(${item.id})">
+                  ${inCart ? "✓ Selected" : "+ Add Pickup"}
+                </button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function toggleCart(id) {
+      if (pickupCart.has(id)) pickupCart.delete(id);
+      else pickupCart.add(id);
+      document.getElementById("cartSummary").textContent = `Cart: ${pickupCart.size} item${pickupCart.size === 1 ? "" : "s"}`;
+      renderListings();
+    }
+
+    async function checkoutCart() {
+      if (pickupCart.size === 0) {
+        alert("Select at least one waste lot first.");
+        return;
+      }
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Array.from(pickupCart)),
+      });
+      if (res.ok) {
+        pickupCart.clear();
+        document.getElementById("cartSummary").textContent = "Cart: 0 items";
+        alert("✅ Pickup confirmed! Environmental CO₂ savings updated.");
+        loadListings();
+        loadImpact();
+      }
+    }
+
+    // --- ENVIRONMENTAL IMPACT DASHBOARD ---
+    async function loadImpact() {
+      const res = await fetch("/api/impact");
+      const data = await res.json();
+      document.getElementById("kpiOrders").textContent = data.total_orders;
+      document.getElementById("kpiWeight").textContent = `${data.total_kg} kg`;
+      document.getElementById("kpiCo2").textContent = `${data.total_co2_kg} kg`;
+      document.getElementById("kpiTrees").textContent = `${data.trees_equivalent} trees`;
+
+      const matEl = document.getElementById("impactByMaterial");
+      matEl.innerHTML = (data.by_material || []).map(m => `
+        <div style="margin-bottom:10px;">
+          <div style="display:flex; justify-content:space-between; font-size:13px; font-weight:700;">
+            <span>${m.material} (${m.kg} kg)</span>
+            <span style="color:var(--green-dark);">${m.co2_kg} kg CO₂ saved</span>
+          </div>
+        </div>
+      `).join("") || "<p style='font-size:13px; color:var(--slate-500);'>No impact data recorded yet.</p>";
+
+      const recentEl = document.getElementById("recentOrdersList");
+      recentEl.innerHTML = (data.recent_orders || []).map(o => `
+        <li>
+          <span><strong>${o.title}</strong> (${o.weight} kg)</span>
+          <span style="color:var(--green-dark); font-weight:700;">-${o.co2_saved_kg} kg CO₂</span>
+        </li>
+      `).join("");
+    }
+  </script>
 </body>
 </html>

@@ -35,8 +35,9 @@ DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_PATH = os.getenv("DB_PATH", "ecotrade.db")
 USE_POSTGRES = DATABASE_URL.startswith(("postgres://", "postgresql://"))
 
-# Temporary in-memory store for pending OTP signups
+# Temporary in-memory stores for pending OTP signups and password resets
 PENDING_OTPS = {}
+PENDING_RESET_OTPS = {}
 
 DISPOSABLE_DOMAINS = {
     "mailinator.com", "tempmail.com", "guerrillamail.com", "10minutemail.com",
@@ -170,18 +171,7 @@ def send_via_google_script(recipient: str, subject: str, body: str, attachment: 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to deliver email via Google Script: {str(e)}")
 
-def send_otp_email(recipient: str, full_name: str, otp_code: str):
-    subject = f"🔐 {otp_code} is your EcoTrade AI Verification Code"
-    body = f"""Hello {full_name},
-
-Welcome to EcoTrade AI! Use the 6-digit One-Time Password (OTP) below to verify your email address and activate your account:
-
-    OTP Code: {otp_code}
-
-This code expires in 10 minutes. If you did not request this account, please ignore this email.
-
-— EcoTrade AI Security Team
-"""
+def send_email_message(recipient: str, subject: str, body: str):
     if os.getenv("GMAIL_WEBHOOK_URL"):
         send_via_google_script(recipient, subject, body)
         return
@@ -205,7 +195,35 @@ This code expires in 10 minutes. If you did not request this account, please ign
             smtp.login(smtp_user, smtp_pass)
             smtp.send_message(msg)
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to deliver OTP email: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to deliver email: {str(e)}")
+
+def send_otp_email(recipient: str, full_name: str, otp_code: str):
+    subject = f"🔐 {otp_code} is your EcoTrade AI Verification Code"
+    body = f"""Hello {full_name},
+
+Welcome to EcoTrade AI! Use the 6-digit One-Time Password (OTP) below to verify your email address and activate your account:
+
+    OTP Code: {otp_code}
+
+This code expires in 10 minutes. If you did not request this account, please ignore this email.
+
+— EcoTrade AI Security Team
+"""
+    send_email_message(recipient, subject, body)
+
+def send_reset_otp_email(recipient: str, full_name: str, otp_code: str):
+    subject = f"🔑 {otp_code} is your EcoTrade AI Password Reset Code"
+    body = f"""Hello {full_name},
+
+We received a request to reset your EcoTrade AI account password. Enter the 6-digit One-Time Password (OTP) below to verify your identity and set a new password:
+
+    Reset OTP Code: {otp_code}
+
+This code expires in 10 minutes. If you did not request a password reset, you can safely ignore this email.
+
+— EcoTrade AI Security Team
+"""
+    send_email_message(recipient, subject, body)
 
 def init_db():
     conn = get_db()
@@ -403,6 +421,84 @@ async def login_user(
         "role": user["role"],
         "token": token,
     }
+
+# --- FORGOT PASSWORD / OTP RESET ENDPOINTS ---
+@app.post("/api/password/request-otp")
+async def request_password_reset_otp(email: str = Form(...)):
+    clean_email = validate_real_email(email)
+    p = placeholder()
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(f"SELECT id, full_name FROM users WHERE email = {p}", (clean_email,))
+    user = cursor.fetchone()
+    conn.close()
+
+    if not user:
+        raise HTTPException(status_code=400, detail="No registered account found with this email address.")
+
+    otp_code = f"{secrets.randbelow(900000) + 100000}"
+    PENDING_RESET_OTPS[clean_email] = {
+        "otp": otp_code,
+        "expires_at": time.time() + 600,
+        "verified": False,
+    }
+
+    send_reset_otp_email(clean_email, user["full_name"], otp_code)
+    return {"status": "otp_sent", "email": clean_email}
+
+@app.post("/api/password/verify-otp")
+async def verify_password_reset_otp(
+    email: str = Form(...),
+    otp: str = Form(...),
+):
+    clean_email = email.strip().lower()
+    record = PENDING_RESET_OTPS.get(clean_email)
+
+    if not record:
+        raise HTTPException(status_code=400, detail="No password reset request found. Please request an OTP first.")
+
+    if time.time() > record["expires_at"]:
+        del PENDING_RESET_OTPS[clean_email]
+        raise HTTPException(status_code=400, detail="Reset OTP has expired. Please request a new code.")
+
+    if not secrets.compare_digest(otp.strip(), record["otp"]):
+        raise HTTPException(status_code=400, detail="Incorrect OTP code. Please check your email and try again.")
+
+    record["verified"] = True
+    return {"status": "otp_verified", "email": clean_email}
+
+@app.post("/api/password/reset")
+async def reset_password_with_otp(
+    email: str = Form(...),
+    otp: str = Form(...),
+    new_password: str = Form(...),
+):
+    clean_email = email.strip().lower()
+    if len(new_password) < 6:
+        raise HTTPException(status_code=400, detail="New password must be at least 6 characters long.")
+
+    record = PENDING_RESET_OTPS.get(clean_email)
+    if not record or not record.get("verified"):
+        raise HTTPException(status_code=400, detail="Please verify your OTP code first before setting a new password.")
+
+    if time.time() > record["expires_at"]:
+        del PENDING_RESET_OTPS[clean_email]
+        raise HTTPException(status_code=400, detail="Session expired. Please request a new OTP.")
+
+    if not secrets.compare_digest(otp.strip(), record["otp"]):
+        raise HTTPException(status_code=400, detail="Invalid OTP code.")
+
+    new_hash = hash_password(new_password)
+    p = placeholder()
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(f"UPDATE users SET password_hash = {p} WHERE email = {p}", (new_hash, clean_email))
+    conn.commit()
+    conn.close()
+
+    del PENDING_RESET_OTPS[clean_email]
+    return {"status": "password_updated", "email": clean_email}
 
 # --- CORE AI VISION, EMAIL, LISTINGS & IMPACT ENDPOINTS ---
 @app.post("/api/analyze-waste")
