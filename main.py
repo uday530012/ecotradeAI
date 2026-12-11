@@ -28,14 +28,13 @@ except ImportError:
 
 load_dotenv()
 
-app = FastAPI(title="EcoTrade AI — Full-Stack Vision, OTP Auth & Neon Postgres")
+app = FastAPI(title="EcoTrade AI — Full-Stack Vision, OTP Auth, UPI Receipts & Neon Postgres")
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_PATH = os.getenv("DB_PATH", "ecotrade.db")
 USE_POSTGRES = DATABASE_URL.startswith(("postgres://", "postgresql://"))
 
-# Temporary in-memory stores for pending OTP signups and password resets
 PENDING_OTPS = {}
 PENDING_RESET_OTPS = {}
 
@@ -98,7 +97,7 @@ def get_db():
 def placeholder() -> str:
     return "%s" if USE_POSTGRES else "?"
 
-# --- SECURITY & EMAIL VALIDATION HELPERS ---
+# --- SECURITY & EMAIL HELPERS ---
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
     pwd_hash = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000).hex()
@@ -269,6 +268,23 @@ def init_db():
             co2_saved_kg {float_type} NOT NULL,
             eco_price INTEGER NOT NULL,
             completed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    cursor.execute(f"""
+        CREATE TABLE IF NOT EXISTS payments (
+            id {pk_type},
+            receipt_no TEXT UNIQUE NOT NULL,
+            payer_email TEXT NOT NULL,
+            payer_name TEXT NOT NULL,
+            seller TEXT NOT NULL,
+            title TEXT NOT NULL,
+            material TEXT NOT NULL,
+            weight {float_type} NOT NULL,
+            amount INTEGER NOT NULL,
+            utr_number TEXT NOT NULL,
+            payment_method TEXT DEFAULT 'PhonePe UPI QR',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
 
@@ -499,6 +515,105 @@ async def reset_password_with_otp(
 
     del PENDING_RESET_OTPS[clean_email]
     return {"status": "password_updated", "email": clean_email}
+
+# --- PHONEPE / UPI QR PAYMENT & RECEIPT ENDPOINT ---
+@app.post("/api/payments/confirm")
+async def confirm_upi_payment(
+    receipt_no: str = Form(""),
+    recipient_email: str = Form(...),
+    payer_name: str = Form("EcoTrade Customer"),
+    seller: str = Form("EcoTrade Seller"),
+    title: str = Form("Recyclable Waste Lot"),
+    material: str = Form("Plastic"),
+    weight: float = Form(1.0),
+    amount: int = Form(...),
+    utr_number: str = Form(...),
+    paid_at: str = Form(""),
+    receipt_image: Optional[UploadFile] = File(None),
+):
+    clean_email = validate_real_email(recipient_email)
+    clean_utr = utr_number.strip()
+    if len(clean_utr) < 6:
+        raise HTTPException(status_code=400, detail="Please enter a valid 12-digit PhonePe / UPI UTR number.")
+    if amount <= 0:
+        raise HTTPException(status_code=400, detail="Payment amount must be greater than ₹0.")
+
+    final_receipt_no = receipt_no.strip() or f"RCT-{time.strftime('%Y%m%d')}-{secrets.randbelow(9000) + 1000}"
+    final_paid_at = paid_at.strip() or time.strftime("%d %b %Y, %I:%M %p IST")
+    p = placeholder()
+
+    conn = get_db()
+    cursor = conn.cursor()
+    if USE_POSTGRES:
+        cursor.execute(
+            f"""INSERT INTO payments 
+               (receipt_no, payer_email, payer_name, seller, title, material, weight, amount, utr_number, payment_method)
+               VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}) RETURNING id""",
+            (final_receipt_no, clean_email, payer_name.strip(), seller.strip(), title.strip(), material, weight, amount, clean_utr, "PhonePe UPI QR"),
+        )
+        payment_id = cursor.fetchone()["id"]
+    else:
+        cursor.execute(
+            f"""INSERT INTO payments 
+               (receipt_no, payer_email, payer_name, seller, title, material, weight, amount, utr_number, payment_method)
+               VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})""",
+            (final_receipt_no, clean_email, payer_name.strip(), seller.strip(), title.strip(), material, weight, amount, clean_utr, "PhonePe UPI QR"),
+        )
+        payment_id = cursor.lastrowid
+    conn.commit()
+    conn.close()
+
+    subject = f"🧾 Payment Receipt ({final_receipt_no}) — ₹{amount} Paid to EcoTrade AI"
+    body = f"""Hello {payer_name},
+
+Your PhonePe / UPI payment for EcoTrade AI has been confirmed and saved. Your official payment receipt image is attached to this email.
+
+Receipt Summary:
+- Receipt Number: {final_receipt_no}
+- Payment Status: PAID (PhonePe / UPI QR)
+- Amount Paid: ₹{amount}
+- UPI Ref / UTR No.: {clean_utr}
+- Payment Date & Time: {final_paid_at}
+
+Recyclable Lot Details:
+- Item / Bundle: {title}
+- Material Category: {material}
+- Estimated Weight: {weight} kg
+- Seller / Pickup Location: {seller}
+
+Thank you for contributing to a cleaner, greener planet with EcoTrade AI!
+"""
+
+    img_bytes = None
+    content_type = "image/png"
+    filename = f"{final_receipt_no}.png"
+    if receipt_image is not None:
+        img_bytes = await receipt_image.read()
+        if img_bytes:
+            content_type = receipt_image.content_type or "image/png"
+            filename = receipt_image.filename or f"{final_receipt_no}.png"
+
+    if os.getenv("GMAIL_WEBHOOK_URL"):
+        attachment_data = None
+        if img_bytes:
+            attachment_data = {
+                "attachment_b64": base64.b64encode(img_bytes).decode("utf-8"),
+                "attachment_name": filename,
+                "attachment_mime": content_type,
+            }
+        send_via_google_script(clean_email, subject, body, attachment_data)
+    else:
+        send_email_message(clean_email, subject, body)
+
+    return {
+        "status": "paid",
+        "payment_id": payment_id,
+        "receipt_no": final_receipt_no,
+        "amount": amount,
+        "utr_number": clean_utr,
+        "recipient": clean_email,
+        "paid_at": final_paid_at,
+    }
 
 # --- CORE AI VISION, EMAIL, LISTINGS & IMPACT ENDPOINTS ---
 @app.post("/api/analyze-waste")
