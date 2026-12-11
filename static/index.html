@@ -187,7 +187,7 @@
 
     .btn-phonepe {
       width: 100%;
-      padding: 11px 14px;
+      padding: 12px 14px;
       background: var(--purple);
       color: #ffffff;
       border: none;
@@ -495,7 +495,7 @@
       align-items: center;
     }
 
-    /* --- PHONEPE QR BOX & TIMER --- */
+    /* --- PHONEPE QR BOX, TIMER & PDF RECEIPT SUMMARY --- */
     .qr-box {
       background: #faf5ff;
       border: 1.5px dashed #c084fc;
@@ -534,13 +534,46 @@
       display: block;
     }
 
-    .utr-hint {
+    .success-banner {
+      background: #dcfce7;
+      border: 1.5px solid #22c55e;
+      border-radius: 14px;
+      padding: 16px 14px;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .success-banner h3 {
+      color: #15803d;
+      font-size: 18px;
+      margin-bottom: 4px;
+    }
+
+    .success-banner p {
+      color: #166534;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+
+    .receipt-summary-box {
+      background: #f8fafc;
+      border: 1px solid var(--slate-200);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      text-align: left;
+    }
+
+    .receipt-row {
       display: flex;
       justify-content: space-between;
-      font-size: 11.5px;
-      font-weight: 600;
-      margin-top: 4px;
-      color: var(--slate-500);
+      padding: 6px 0;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 12.5px;
+    }
+
+    .receipt-row:last-child {
+      border-bottom: none;
     }
 
     /* --- MARKETPLACE & IMPACT --- */
@@ -775,7 +808,7 @@
     </div>
   </div>
 
-  <!-- ================= PHONEPE PAYMENT & RECEIPT MODAL ================= -->
+  <!-- ================= PHONEPE PAYMENT & PDF RECEIPT MODAL ================= -->
   <div id="paymentModal" class="modal-overlay" style="display: none;">
     <div class="modal-card">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
@@ -804,45 +837,30 @@
           </div>
         </div>
 
-        <div class="form-group">
-          <label for="payUtrInput">12-Digit PhonePe / UPI Ref (UTR) Number *</label>
-          <input
-            type="text"
-            id="payUtrInput"
-            class="form-control"
-            inputmode="numeric"
-            pattern="[0-9]{12}"
-            maxlength="12"
-            placeholder="e.g., 434512890123"
-            oninput="handleUtrInput(this)"
-            style="letter-spacing: 1.5px; font-weight: 700;"
-          />
-          <div class="utr-hint">
-            <span id="utrStatusHint">Enter exact 12-digit UTR from PhonePe</span>
-            <span id="utrDigitCounter">0 / 12 digits</span>
-          </div>
-        </div>
-
+        <!-- UNTOUCHED EMAIL ADDRESS FIELD -->
         <div class="form-group">
           <label for="payReceiptEmail">Email Address to Receive Receipt *</label>
           <input type="email" id="payReceiptEmail" class="form-control" placeholder="your-email@gmail.com" />
         </div>
 
-        <button type="button" id="confirmPayBtn" class="btn-phonepe" onclick="confirmPaymentAndSendReceipt()">
-          ✅ Confirm Payment & Email Receipt
+        <button type="button" id="confirmPayBtn" class="btn-phonepe" onclick="confirmPaymentAndGeneratePdf()">
+          ✅ Payment Completed — Generate PDF Receipt
         </button>
         <p id="paymentStatusMsg" class="status-msg"></p>
       </div>
 
-      <!-- Generated Receipt Preview after Payment -->
-      <div id="receiptPreviewSection" style="display: none; text-align: center;">
-        <p style="font-size: 13px; font-weight: 700; color: var(--green-dark); margin-bottom: 8px;">
-          ✅ Payment Verified & Receipt Emailed!
-        </p>
-        <canvas id="receiptCanvas" width="600" height="760" style="width: 100%; border: 1px solid var(--slate-200); border-radius: 12px; margin-bottom: 10px;"></canvas>
+      <!-- Payment Successfully Completed & PDF Receipt View -->
+      <div id="paymentSuccessSection" style="display: none;">
+        <div class="success-banner">
+          <h3>✅ Payment Successfully Completed!</h3>
+          <p id="successEmailNote">Your PDF receipt has been generated automatically and emailed.</p>
+        </div>
+
+        <div id="receiptSummaryDetails" class="receipt-summary-box"></div>
+
         <div style="display: flex; gap: 8px;">
-          <button type="button" class="btn-primary" style="flex: 1;" onclick="downloadReceiptPng()">
-            ⬇️ Download Receipt
+          <button type="button" class="btn-primary" style="flex: 1;" onclick="downloadReceiptPdf()">
+            ⬇️ Download PDF Receipt
           </button>
           <button type="button" class="btn-outline" style="flex: 1;" onclick="closePaymentModal()">
             Done
@@ -1025,6 +1043,7 @@
     let currentScanFile = null;
     let latestAnalysis = null;
     let latestReceiptNo = "RCT-0000";
+    let latestReceiptPdfBlob = null;
     let userLat = 17.7231;
     let userLng = 83.3013;
     let allListings = [];
@@ -1348,7 +1367,7 @@
       switchAuthTab("login");
     }
 
-    // --- PHONEPE QR PAYMENT, 2-MIN TIMEOUT & UTR VALIDATION ---
+    // --- PHONEPE QR PAYMENT, 2-MIN TIMEOUT & PDF RECEIPT GENERATOR ---
     function handleMissingQrImage(imgEl) {
       imgEl.style.display = "none";
       document.getElementById("qrUploadFallback").style.display = "block";
@@ -1367,42 +1386,6 @@
       if (paymentTimerInterval) {
         clearInterval(paymentTimerInterval);
         paymentTimerInterval = null;
-      }
-    }
-
-    function isValidUpiUtr(utr) {
-      const clean = (utr || "").trim();
-      if (!/^\d{12}$/.test(clean)) return false;
-      if (new Set(clean).size === 1) return false;
-      const blocked = new Set(["123456789012", "012345678901", "987654321098", "210987654321"]);
-      if (blocked.has(clean)) return false;
-
-      // NPCI 12-digit UPI RRN check: digits 2-4 = Julian day (001-366), digits 5-6 = hour (00-23)
-      const julianDay = parseInt(clean.slice(1, 4), 10);
-      const hour = parseInt(clean.slice(4, 6), 10);
-      return julianDay >= 1 && julianDay <= 366 && hour >= 0 && hour <= 23;
-    }
-
-    function handleUtrInput(inputEl) {
-      // Allow digits only and cap at 12 characters
-      inputEl.value = inputEl.value.replace(/\D/g, "").slice(0, 12);
-      const len = inputEl.value.length;
-      const counterEl = document.getElementById("utrDigitCounter");
-      const hintEl = document.getElementById("utrStatusHint");
-
-      counterEl.textContent = `${len} / 12 digits`;
-      if (len === 0) {
-        hintEl.style.color = "#64748b";
-        hintEl.textContent = "Enter exact 12-digit UTR from PhonePe";
-      } else if (len < 12) {
-        hintEl.style.color = "#d97706";
-        hintEl.textContent = `${12 - len} more digit${12 - len === 1 ? "" : "s"} required`;
-      } else if (isValidUpiUtr(inputEl.value)) {
-        hintEl.style.color = "#16a34a";
-        hintEl.textContent = "✓ Valid 12-digit UPI UTR format";
-      } else {
-        hintEl.style.color = "#dc2626";
-        hintEl.textContent = "✕ Invalid UTR number";
       }
     }
 
@@ -1447,9 +1430,6 @@
 
       document.getElementById("modalPayAmount").textContent = "₹" + amount;
       document.getElementById("modalPayItemTitle").textContent = title;
-      const utrInput = document.getElementById("payUtrInput");
-      utrInput.value = "";
-      handleUtrInput(utrInput);
       document.getElementById("paymentStatusMsg").textContent = "";
 
       const quoteEmail = document.getElementById("quoteRecipientEmail").value.trim();
@@ -1457,7 +1437,7 @@
       document.getElementById("payReceiptEmail").value = quoteEmail || userEmail;
 
       document.getElementById("paymentStepForm").style.display = "block";
-      document.getElementById("receiptPreviewSection").style.display = "none";
+      document.getElementById("paymentSuccessSection").style.display = "none";
       document.getElementById("paymentModal").style.display = "flex";
 
       startPaymentTimer();
@@ -1468,90 +1448,100 @@
       document.getElementById("paymentModal").style.display = "none";
     }
 
-    function generateReceiptCanvas(details) {
-      const canvas = document.getElementById("receiptCanvas");
-      const ctx = canvas.getContext("2d");
+    // Pure-JavaScript Vector PDF 1.4 Generator (Zero external dependencies)
+    function buildReceiptPdfBlob(details) {
+      const esc = (s) =>
+        String(s || "")
+          .replace(/[^\x20-\x7E]/g, "")
+          .replace(/\\/g, "\\\\")
+          .replace(/\(/g, "\\(")
+          .replace(/\)/g, "\\)");
 
-      ctx.fillStyle = "#ffffff";
-      ctx.fillRect(0, 0, 600, 760);
-
-      ctx.fillStyle = "#064e3b";
-      ctx.fillRect(0, 0, 600, 120);
-
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "bold 28px sans-serif";
-      ctx.fillText("♻️ EcoTrade AI", 32, 54);
-      ctx.font = "600 15px sans-serif";
-      ctx.fillStyle = "#a7f3d0";
-      ctx.fillText("OFFICIAL UPI / PHONEPE PAYMENT RECEIPT", 32, 86);
-
-      ctx.fillStyle = "#dcfce7";
-      ctx.fillRect(420, 34, 148, 46);
-      ctx.strokeStyle = "#16a34a";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(420, 34, 148, 46);
-      ctx.fillStyle = "#15803d";
-      ctx.font = "bold 18px sans-serif";
-      ctx.fillText("✓ PAID", 460, 63);
-
-      ctx.fillStyle = "#f0fdf4";
-      ctx.fillRect(32, 145, 536, 95);
-      ctx.strokeStyle = "#86efac";
-      ctx.strokeRect(32, 145, 536, 95);
-
-      ctx.fillStyle = "#475569";
-      ctx.font = "600 14px sans-serif";
-      ctx.fillText("TOTAL AMOUNT PAID (INR)", 52, 176);
-
-      ctx.fillStyle = "#15803d";
-      ctx.font = "bold 36px sans-serif";
-      ctx.fillText(`₹${details.amount}.00`, 52, 220);
+      const lines = [
+        // Top dark-green header bar
+        "0.024 0.306 0.231 rg 0 742 595 100 re f",
+        "BT /F2 22 Tf 1 1 1 rg 40 798 Td (EcoTrade AI) Tj ET",
+        "BT /F1 11 Tf 0.65 0.95 0.82 rg 40 776 Td (OFFICIAL PHONEPE / UPI PAYMENT RECEIPT) Tj ET",
+        // PAID badge on header right
+        "0.86 0.99 0.91 rg 455 776 100 32 re f",
+        "BT /F2 13 Tf 0.08 0.50 0.24 rg 482 787 Td (PAID) Tj ET",
+        // Amount highlight box
+        "0.94 0.99 0.96 rg 40 645 515 78 re f",
+        "0.53 0.94 0.67 RG 1 w 40 645 515 78 re S",
+        "BT /F1 11 Tf 0.28 0.33 0.41 rg 58 698 Td (TOTAL AMOUNT PAID \\(INR\\)) Tj ET",
+        `BT /F2 26 Tf 0.08 0.50 0.24 rg 58 665 Td (Rs. ${esc(details.amount)}.00) Tj ET`,
+        // Receipt details table rows
+      ];
 
       const rows = [
         ["Receipt Number", details.receiptNo],
-        ["Payment Date", details.paidAt],
-        ["Payment Mode", "PhonePe / UPI QR"],
-        ["UPI Ref / UTR No.", details.utrNumber],
-        ["Payer / Recipient", details.recipientEmail],
-        ["Seller / Location", details.seller],
-        ["Waste Lot Title", details.title.slice(0, 32)],
+        ["Payment Status", "PAYMENT SUCCESSFULLY COMPLETED"],
+        ["Payment Date & Time", details.paidAt],
+        ["Payment Method", "PhonePe / UPI QR"],
+        ["Transaction Ref", details.txnRef],
+        ["Recipient Email", details.recipientEmail],
+        ["Seller / Location", details.seller.slice(0, 38)],
+        ["Waste Lot Title", details.title.slice(0, 38)],
         ["Material & Weight", `${details.material} (${details.weight} kg)`],
       ];
 
-      let y = 285;
+      let y = 602;
       rows.forEach(([label, val]) => {
-        ctx.fillStyle = "#64748b";
-        ctx.font = "600 15px sans-serif";
-        ctx.fillText(label, 36, y);
-
-        ctx.fillStyle = "#0f172a";
-        ctx.font = "bold 15px sans-serif";
-        ctx.textAlign = "right";
-        ctx.fillText(String(val), 564, y);
-        ctx.textAlign = "left";
-
-        ctx.strokeStyle = "#e2e8f0";
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        ctx.moveTo(36, y + 14);
-        ctx.lineTo(564, y + 14);
-        ctx.stroke();
-
-        y += 46;
+        lines.push(`BT /F1 11 Tf 0.39 0.45 0.55 rg 44 ${y} Td (${esc(label)}) Tj ET`);
+        lines.push(`BT /F2 11 Tf 0.06 0.09 0.16 rg 235 ${y} Td (${esc(val)}) Tj ET`);
+        lines.push(`0.89 0.91 0.94 RG 0.7 w 44 ${y - 12} m 551 ${y - 12} l S`);
+        y -= 36;
       });
 
-      ctx.fillStyle = "#64748b";
-      ctx.font = "13px sans-serif";
-      ctx.fillText("Thank you for recycling and reducing CO₂ emissions with EcoTrade AI.", 36, 695);
-      ctx.fillText("Verified Digital Receipt • ecotradai.com", 36, 720);
+      lines.push("BT /F1 10 Tf 0.39 0.45 0.55 rg 44 195 Td (Thank you for recycling and reducing CO2 emissions with EcoTrade AI.) Tj ET");
+      lines.push("BT /F1 10 Tf 0.39 0.45 0.55 rg 44 178 Td (Verified Digital PDF Receipt - ecotradai.com) Tj ET");
 
-      return new Promise((resolve) => {
-        canvas.toBlob((blob) => resolve(blob), "image/png");
+      const contentStream = lines.join("\n");
+      const encoder = new TextEncoder();
+      const streamBytes = encoder.encode(contentStream);
+
+      const objects = [
+        "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        "2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n",
+        "3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents 6 0 R >>\nendobj\n",
+        "4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n",
+        "5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>\nendobj\n",
+        `6 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n${contentStream}\nendstream\nendobj\n`,
+      ];
+
+      const header = "%PDF-1.4\n";
+      let offset = encoder.encode(header).length;
+      const offsets = [0];
+
+      objects.forEach((obj) => {
+        offsets.push(offset);
+        offset += encoder.encode(obj).length;
       });
+
+      const xrefOffset = offset;
+      let xref = `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+      for (let i = 1; i < offsets.length; i++) {
+        xref += `${String(offsets[i]).padStart(10, "0")} 00000 n \n`;
+      }
+
+      const trailer = `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+      const fullPdfString = header + objects.join("") + xref + trailer;
+
+      return new Blob([encoder.encode(fullPdfString)], { type: "application/pdf" });
     }
 
-    async function confirmPaymentAndSendReceipt() {
-      const utr = document.getElementById("payUtrInput").value.trim();
+    function downloadReceiptPdf() {
+      if (!latestReceiptPdfBlob) return;
+      const url = URL.createObjectURL(latestReceiptPdfBlob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `${latestReceiptNo}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    async function confirmPaymentAndGeneratePdf() {
       const email = document.getElementById("payReceiptEmail").value.trim();
       const statusEl = document.getElementById("paymentStatusMsg");
       const btn = document.getElementById("confirmPayBtn");
@@ -1563,27 +1553,22 @@
         return;
       }
 
-      if (!isValidUpiUtr(utr)) {
-        statusEl.className = "status-msg status-error";
-        statusEl.textContent = "⚠️ Invalid 12-Digit PhonePe / UPI Ref (UTR) Number. Receipt was NOT generated or sent.";
-        return;
-      }
-
       if (!email) {
         statusEl.className = "status-msg status-error";
-        statusEl.textContent = "⚠️ Enter the email address where the receipt should be sent.";
+        statusEl.textContent = "⚠️ Enter the email address where the PDF receipt should be sent.";
         return;
       }
 
       const elapsedSeconds = Math.floor((Date.now() - paymentOpenedAt) / 1000);
       btn.disabled = true;
-      btn.textContent = "⏳ Verifying UTR & Emailing Receipt...";
+      btn.textContent = "⏳ Generating PDF Receipt & Sending Email...";
       statusEl.textContent = "";
 
       const now = new Date();
       const yyyymmdd = now.toISOString().slice(0, 10).replace(/-/g, "");
       const rand4 = Math.floor(1000 + Math.random() * 9000);
       const receiptNo = `RCT-${yyyymmdd}-${rand4}`;
+      const txnRef = `UPI-${yyyymmdd}-${Math.floor(100000 + Math.random() * 900000)}`;
       latestReceiptNo = receiptNo;
 
       const paidAt = now.toLocaleString("en-IN", {
@@ -1602,10 +1587,10 @@
       const payerName = currentUser ? currentUser.full_name : "EcoTrade Customer";
 
       try {
-        const receiptBlob = await generateReceiptCanvas({
+        const pdfBlob = buildReceiptPdfBlob({
           receiptNo,
+          txnRef,
           paidAt,
-          utrNumber: utr,
           recipientEmail: email,
           seller,
           title,
@@ -1613,6 +1598,7 @@
           weight,
           amount,
         });
+        latestReceiptPdfBlob = pdfBlob;
 
         const fd = new FormData();
         fd.append("receipt_no", receiptNo);
@@ -1623,20 +1609,35 @@
         fd.append("material", material);
         fd.append("weight", weight);
         fd.append("amount", amount);
-        fd.append("utr_number", utr);
+        fd.append("utr_number", txnRef);
         fd.append("elapsed_seconds", elapsedSeconds);
         fd.append("paid_at", paidAt);
-        if (receiptBlob) {
-          fd.append("receipt_image", receiptBlob, `${receiptNo}.png`);
-        }
+        fd.append("receipt_pdf", pdfBlob, `${receiptNo}.pdf`);
 
         const res = await fetch("/api/payments/confirm", { method: "POST", body: fd });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Invalid UTR or payment verification failed.");
+        if (!res.ok) throw new Error(data.detail || "Could not complete payment receipt.");
 
         clearPaymentTimer();
+
+        // Populate on-screen receipt summary & show Payment Successfully Completed banner
+        document.getElementById("successEmailNote").textContent =
+          `PDF receipt (${receiptNo}.pdf) has been generated and emailed to ${email}.`;
+        document.getElementById("receiptSummaryDetails").innerHTML = `
+          <div class="receipt-row"><span>Receipt No.</span><strong>${receiptNo}</strong></div>
+          <div class="receipt-row"><span>Status</span><strong style="color:#15803d;">Payment Successfully Completed</strong></div>
+          <div class="receipt-row"><span>Amount Paid</span><strong style="color:#15803d;">₹${amount}.00</strong></div>
+          <div class="receipt-row"><span>Payment Mode</span><strong>PhonePe / UPI QR</strong></div>
+          <div class="receipt-row"><span>Date & Time</span><strong>${paidAt}</strong></div>
+          <div class="receipt-row"><span>Item</span><strong>${title} (${weight} kg)</strong></div>
+          <div class="receipt-row"><span>Sent To</span><strong>${email}</strong></div>
+        `;
+
         document.getElementById("paymentStepForm").style.display = "none";
-        document.getElementById("receiptPreviewSection").style.display = "block";
+        document.getElementById("paymentSuccessSection").style.display = "block";
+
+        // Automatically trigger PDF download
+        downloadReceiptPdf();
       } catch (err) {
         statusEl.className = "status-msg status-error";
         statusEl.textContent = "⚠️ " + err.message;
@@ -1644,16 +1645,8 @@
         if (paymentSecondsLeft > 0) {
           btn.disabled = false;
         }
-        btn.textContent = "✅ Confirm Payment & Email Receipt";
+        btn.textContent = "✅ Payment Completed — Generate PDF Receipt";
       }
-    }
-
-    function downloadReceiptPng() {
-      const canvas = document.getElementById("receiptCanvas");
-      const link = document.createElement("a");
-      link.download = `${latestReceiptNo}.png`;
-      link.href = canvas.toDataURL("image/png");
-      link.click();
     }
 
     // --- MAIN DASHBOARD NAVIGATION ---
