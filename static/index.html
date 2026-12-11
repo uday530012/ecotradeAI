@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>EcoTrade AI — AI-Powered Recyclable Waste Marketplace</title>
+  <title>EcoTrade AI — Separate Seller & Buyer Portals</title>
   <style>
     :root {
       --green: #16a34a;
@@ -61,17 +61,17 @@
       max-height: 94dvh;
       overflow-y: auto;
       border-radius: 20px;
-      padding: 24px 22px;
+      padding: 22px 20px;
       box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.45);
     }
 
     .auth-brand {
       text-align: center;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
     .auth-brand h1 {
-      font-size: 26px;
+      font-size: 25px;
       font-weight: 800;
       letter-spacing: -0.5px;
     }
@@ -85,59 +85,113 @@
     }
 
     .auth-brand p {
-      font-size: 13.5px;
+      font-size: 13px;
       color: var(--slate-500);
-      margin-top: 6px;
+      margin-top: 4px;
       line-height: 1.4;
+    }
+
+    /* Portal Switcher: Seller vs Buyer */
+    .portal-switcher {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--slate-100);
+      padding: 5px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+
+    .portal-btn {
+      padding: 9px 8px;
+      border: none;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      background: transparent;
+      color: var(--slate-700);
+      transition: all 0.15s ease;
+    }
+
+    .portal-btn.active-seller {
+      background: var(--green);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(22, 163, 74, 0.3);
+    }
+
+    .portal-btn.active-buyer {
+      background: var(--purple);
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(95, 37, 159, 0.3);
+    }
+
+    .portal-banner {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: 9px;
+      margin-bottom: 12px;
+      text-align: center;
+    }
+
+    .portal-banner.seller-theme {
+      background: #f0fdf4;
+      color: #15803d;
+      border: 1px solid #bbf7d0;
+    }
+
+    .portal-banner.buyer-theme {
+      background: #faf5ff;
+      color: #5f259f;
+      border: 1px solid #e9d5ff;
     }
 
     .auth-tabs {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 8px;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
 
     .auth-tab {
-      padding: 10px 8px;
+      padding: 9px 8px;
       border-radius: 10px;
       border: 1px solid var(--slate-200);
       background: #ffffff;
       color: var(--slate-900);
       font-weight: 700;
-      font-size: 13.5px;
+      font-size: 13px;
       cursor: pointer;
-      transition: all 0.15s ease;
     }
 
     .auth-tab.active {
-      background: var(--green);
+      background: var(--slate-900);
       color: #ffffff;
-      border-color: var(--green);
+      border-color: var(--slate-900);
     }
 
     .form-group {
-      margin-bottom: 12px;
+      margin-bottom: 11px;
     }
 
     .form-group label {
       display: block;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
       color: var(--slate-900);
-      margin-bottom: 5px;
+      margin-bottom: 4px;
     }
 
     .form-control {
       width: 100%;
-      padding: 11px 12px;
+      padding: 10px 12px;
       border-radius: 10px;
       border: 1.5px solid #cbd5e1;
       background: #f1f5f9;
       font-size: 14px;
       color: var(--slate-900);
       outline: none;
-      transition: border-color 0.15s, background 0.15s;
     }
 
     .form-control:focus {
@@ -148,7 +202,7 @@
     .forgot-link-row {
       display: flex;
       justify-content: flex-end;
-      margin-top: -6px;
+      margin-top: -5px;
       margin-bottom: 10px;
     }
 
@@ -159,21 +213,19 @@
       font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
-      padding: 2px 0;
       text-decoration: underline;
     }
 
     .btn-primary {
       width: 100%;
-      padding: 12px;
+      padding: 11px 12px;
       background: var(--green);
       color: #ffffff;
       border: none;
       border-radius: 11px;
-      font-size: 14.5px;
+      font-size: 14px;
       font-weight: 700;
       cursor: pointer;
-      transition: background 0.15s;
     }
 
     .btn-primary:hover {
@@ -187,7 +239,7 @@
 
     .btn-phonepe {
       width: 100%;
-      padding: 12px 14px;
+      padding: 11px 14px;
       background: var(--purple);
       color: #ffffff;
       border: none;
@@ -195,12 +247,10 @@
       font-size: 14px;
       font-weight: 700;
       cursor: pointer;
-      margin-top: 10px;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 7px;
-      transition: background 0.15s;
     }
 
     .btn-phonepe:hover {
@@ -217,9 +267,9 @@
       align-items: center;
       text-align: center;
       color: var(--slate-500);
-      font-size: 11.5px;
+      font-size: 11px;
       font-weight: 700;
-      margin: 14px 0 10px;
+      margin: 12px 0 9px;
     }
 
     .auth-divider::before,
@@ -235,12 +285,12 @@
 
     .trial-btn-compact {
       width: 100%;
-      padding: 8px 12px;
+      padding: 8px 10px;
       background: var(--blue);
       color: #ffffff;
       border: none;
       border-radius: 10px;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 700;
       cursor: pointer;
       line-height: 1.3;
@@ -249,7 +299,7 @@
     .status-msg {
       font-size: 12.5px;
       font-weight: 600;
-      margin: 8px 0 10px;
+      margin: 8px 0;
       line-height: 1.4;
     }
 
@@ -294,6 +344,15 @@
     .user-pill {
       background: var(--green-light);
       color: var(--green-dark);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .buyer-pill {
+      background: #f3e8ff;
+      color: var(--purple);
       padding: 6px 12px;
       border-radius: 999px;
       font-size: 12.5px;
@@ -385,7 +444,7 @@
       gap: 8px;
     }
 
-    /* --- SCANNER & BOUNDING BOX CANVAS --- */
+    /* --- SCANNER & VALUATION CARD --- */
     .scanner-controls {
       display: flex;
       flex-wrap: wrap;
@@ -454,7 +513,7 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
-      margin: 10px 0 4px;
+      margin: 10px 0 8px;
     }
 
     .price-box {
@@ -495,7 +554,7 @@
       align-items: center;
     }
 
-    /* --- PHONEPE QR BOX, TIMER & PDF RECEIPT SUMMARY --- */
+    /* --- PHONEPE QR BOX & PDF RECEIPT --- */
     .qr-box {
       background: #faf5ff;
       border: 1.5px dashed #c084fc;
@@ -602,7 +661,7 @@
 
     .listings-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
       gap: 14px;
     }
 
@@ -662,7 +721,7 @@
     @media (max-width: 480px) {
       .auth-card,
       .modal-card {
-        padding: 18px 14px;
+        padding: 16px 14px;
         border-radius: 16px;
       }
       .auth-brand h1 {
@@ -677,17 +736,32 @@
 </head>
 <body>
 
-  <!-- ================= AUTHENTICATION MODAL ================= -->
+  <!-- ================= SEPARATE SELLER & BUYER AUTH MODAL ================= -->
   <div id="authOverlay" class="auth-overlay">
     <div class="auth-card">
       <div class="auth-brand">
         <h1>♻️ <span class="eco-text">EcoTrade</span> <span class="ai-text">AI</span></h1>
-        <p>Sign in, verify a new account via Email OTP, or explore with a 5-minute free trial.</p>
+        <p>Select your portal below to Log In or Create an Account via Email OTP.</p>
       </div>
 
+      <!-- STEP 0: CHOOSE SELLER PORTAL OR BUYER PORTAL -->
+      <div id="portalSwitcherRow" class="portal-switcher">
+        <button type="button" id="sellerPortalBtn" class="portal-btn active-seller" onclick="selectPortalType('seller')">
+          🏪 Seller Account
+        </button>
+        <button type="button" id="buyerPortalBtn" class="portal-btn" onclick="selectPortalType('buyer')">
+          🏭 Buyer Account
+        </button>
+      </div>
+
+      <div id="portalDescriptionBanner" class="portal-banner seller-theme">
+        🏪 <strong>Seller Portal:</strong> Scan waste, view AI Offer & valuation, publish lots, and email quotes.
+      </div>
+
+      <!-- LOG IN vs CREATE ACCOUNT TABS -->
       <div id="authTabsRow" class="auth-tabs">
-        <button type="button" id="loginTabBtn" class="auth-tab active" onclick="switchAuthTab('login')">Log In</button>
-        <button type="button" id="signupTabBtn" class="auth-tab" onclick="switchAuthTab('signup')">Create Account (OTP)</button>
+        <button type="button" id="loginTabBtn" class="auth-tab active" onclick="switchAuthTab('login')">Seller Log In</button>
+        <button type="button" id="signupTabBtn" class="auth-tab" onclick="switchAuthTab('signup')">Create Seller Account</button>
       </div>
 
       <!-- 1. LOG IN FORM -->
@@ -711,20 +785,20 @@
         <p id="loginStatus" class="status-msg status-error"></p>
 
         <button type="button" id="loginSubmitBtn" class="btn-primary" onclick="handleLogin()">
-          🔒 Log In to EcoTrade AI
+          🔒 Log In as Seller
         </button>
 
         <div class="auth-divider"><span>OR</span></div>
 
-        <button type="button" class="trial-btn-compact" onclick="startFreeTrial()">
-          ⏱️ Try Website Free for 5 Mins (No Signup)
+        <button type="button" id="trialPortalBtn" class="trial-btn-compact" onclick="startFreeTrial()">
+          ⏱️ Try Seller View Free for 5 Mins (No Signup)
         </button>
       </div>
 
       <!-- 2. CREATE ACCOUNT (OTP) FORM -->
       <div id="signupFormSection" style="display: none;">
         <div class="form-group">
-          <label for="signupName">Full Name or Organization</label>
+          <label id="signupNameLabel" for="signupName">Seller Full Name or Organization</label>
           <input type="text" id="signupName" class="form-control" placeholder="e.g., GreenHome Society or Ravi Kumar" />
         </div>
 
@@ -734,12 +808,8 @@
         </div>
 
         <div class="form-group">
-          <label for="signupRole">Account Role</label>
-          <select id="signupRole" class="form-control">
-            <option value="Household Seller (Sell Waste)">Household Seller (Sell Waste)</option>
-            <option value="Recycling Company / Collector (Buy Waste)">Recycling Company / Collector (Buy Waste)</option>
-            <option value="School / Institution / Office">School / Institution / Office</option>
-          </select>
+          <label for="signupRole">Category</label>
+          <select id="signupRole" class="form-control"></select>
         </div>
 
         <div class="form-group">
@@ -748,7 +818,7 @@
         </div>
 
         <button type="button" id="sendSignupOtpBtn" class="btn-primary" onclick="requestSignupOtp()">
-          ✉️ Send Verification OTP to Email
+          ✉️ Send Seller Verification OTP
         </button>
 
         <div id="signupOtpBox" style="display: none; margin-top: 12px; padding-top: 12px; border-top: 1px solid #e2e8f0;">
@@ -757,7 +827,7 @@
             <input type="text" id="signupOtpInput" class="form-control" maxlength="6" placeholder="123456" style="letter-spacing: 3px; font-weight: 700;" />
           </div>
           <button type="button" id="verifySignupOtpBtn" class="btn-primary" style="background: var(--blue-dark);" onclick="verifySignupOtp()">
-            ✅ Verify OTP & Activate Account
+            ✅ Verify OTP & Create Account
           </button>
         </div>
 
@@ -808,7 +878,7 @@
     </div>
   </div>
 
-  <!-- ================= PHONEPE PAYMENT & PDF RECEIPT MODAL ================= -->
+  <!-- ================= BUYER-ONLY PHONEPE PAYMENT & PDF RECEIPT MODAL ================= -->
   <div id="paymentModal" class="modal-overlay" style="display: none;">
     <div class="modal-card">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
@@ -837,7 +907,6 @@
           </div>
         </div>
 
-        <!-- UNTOUCHED EMAIL ADDRESS FIELD -->
         <div class="form-group">
           <label for="payReceiptEmail">Email Address to Receive Receipt *</label>
           <input type="email" id="payReceiptEmail" class="form-control" placeholder="your-email@gmail.com" />
@@ -885,13 +954,14 @@
   </header>
 
   <main class="container">
-    <div class="main-tabs">
-      <button type="button" class="main-tab active" onclick="switchMainTab('scanner', this)">📸 AI Vision Scanner & Quote</button>
-      <button type="button" class="main-tab" onclick="switchMainTab('marketplace', this)">🗺️ Waste Marketplace & Pickup</button>
-      <button type="button" class="main-tab" onclick="switchMainTab('impact', this)">🌱 CO₂ & Environmental Impact</button>
+    <!-- BUYER-ONLY NAVIGATION TABS (Hidden in Seller Account) -->
+    <div id="buyerTabsNav" class="main-tabs" style="display: none;">
+      <button type="button" id="navTabMarketplace" class="main-tab active" onclick="switchMainTab('marketplace', this)">🛒 Waste Marketplace & PhonePe Payment</button>
+      <button type="button" id="navTabScanner" class="main-tab" onclick="switchMainTab('scanner', this)">📸 AI Vision Scanner & Quote</button>
+      <button type="button" id="navTabImpact" class="main-tab" onclick="switchMainTab('impact', this)">🌱 CO₂ & Environmental Impact</button>
     </div>
 
-    <!-- TAB 1: AI VISION SCANNER -->
+    <!-- TAB 1: AI VISION SCANNER & VALUATION (Seller shows ONLY this; No PhonePe Payment button for Seller) -->
     <section id="tab-scanner" class="grid-2">
       <div class="card">
         <h2>📷 Live Webcam & Multi-Item AI Waste Scanner</h2>
@@ -908,7 +978,7 @@
           <video id="webcamVideo" autoplay playsinline style="display: none;"></video>
           <canvas id="scanCanvas" style="display: none;"></canvas>
           <div id="previewPlaceholder" class="preview-placeholder">
-            Upload a recyclable waste photo or open your live camera to detect items, bounding boxes, weight, and EcoTrade pricing.
+            Upload a recyclable waste photo or open your live camera to detect items, bounding boxes, weight, and EcoTrade valuation.
           </div>
         </div>
 
@@ -919,7 +989,7 @@
       </div>
 
       <div class="card">
-        <h2>📊 AI Valuation, Payment & Email Quote</h2>
+        <h2 id="valuationCardHeading">📊 AI Valuation & Email Quote</h2>
         <div id="scanResultPanel" class="result-banner" style="display: none;">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
             <strong id="resTitle" style="font-size: 15px;">Detected Waste Lot</strong>
@@ -938,11 +1008,14 @@
             </div>
           </div>
 
-          <button type="button" class="btn-phonepe" onclick="openPaymentModal()">
-            💳 Make Payment (PhonePe QR)
-          </button>
+          <!-- BUYER-ONLY PAYMENT BUTTON (Hidden in Seller Account) -->
+          <div id="buyerScannerPayWrapper" style="display: none; margin-bottom: 8px;">
+            <button type="button" class="btn-phonepe" onclick="openScannerPaymentModal()">
+              💳 Make Payment (PhonePe QR)
+            </button>
+          </div>
 
-          <div style="margin-top: 10px;">
+          <div style="margin-top: 8px;">
             <strong style="font-size: 12.5px;">Detected Items in Frame:</strong>
             <ul id="resItemsList" class="detected-list"></ul>
           </div>
@@ -975,15 +1048,15 @@
       </div>
     </section>
 
-    <!-- TAB 2: MARKETPLACE & PICKUP -->
+    <!-- TAB 2: BUYER MARKETPLACE & PHONEPE PAYMENT -->
     <section id="tab-marketplace" style="display: none;">
       <div class="card" style="margin-bottom: 16px;">
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
-          <h2>♻️ Available Recyclable Waste Lots</h2>
-          <div style="display: flex; align-items: center; gap: 8px;">
-            <span id="cartSummary" style="font-size: 13px; font-weight: 700;">Cart: 0 items</span>
-            <button type="button" class="btn-primary" style="width: auto; padding: 8px 14px;" onclick="checkoutCart()">
-              ✅ Confirm Pickup Checkout
+          <h2>♻️ Buy Recyclable Waste Lots & Pay via PhonePe QR</h2>
+          <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
+            <span id="cartSummary" style="font-size: 13px; font-weight: 700;">Cart: 0 items (₹0)</span>
+            <button type="button" class="btn-phonepe" style="width: auto; padding: 8px 14px; font-size: 13px;" onclick="openCartPaymentModal()">
+              💳 Pay Cart via PhonePe QR
             </button>
           </div>
         </div>
@@ -999,7 +1072,7 @@
       </div>
     </section>
 
-    <!-- TAB 3: ENVIRONMENTAL IMPACT DASHBOARD -->
+    <!-- TAB 3: BUYER ENVIRONMENTAL IMPACT DASHBOARD -->
     <section id="tab-impact" style="display: none;">
       <div class="kpi-grid">
         <div class="kpi-card">
@@ -1035,6 +1108,7 @@
 
   <script>
     // --- GLOBAL STATE ---
+    let selectedPortal = "seller"; // 'seller' or 'buyer'
     let currentUser = null;
     let trialTimerInterval = null;
     let paymentTimerInterval = null;
@@ -1044,6 +1118,14 @@
     let latestAnalysis = null;
     let latestReceiptNo = "RCT-0000";
     let latestReceiptPdfBlob = null;
+    let activePaymentContext = {
+      amount: 10,
+      title: "Recyclable Waste Lot",
+      material: "Plastic",
+      weight: 1.0,
+      seller: "EcoTrade Seller",
+      listingIds: [],
+    };
     let userLat = 17.7231;
     let userLng = 83.3013;
     let allListings = [];
@@ -1053,6 +1135,7 @@
 
     // --- INITIALIZATION ---
     window.addEventListener("DOMContentLoaded", () => {
+      selectPortalType("seller");
       loadCommunityConfig();
       const savedUser = localStorage.getItem("ecotrade_user");
       if (savedUser) {
@@ -1075,9 +1158,66 @@
       } catch (e) {}
     }
 
+    // --- PORTAL SELECTOR (SELLER vs BUYER) ---
+    function selectPortalType(type) {
+      selectedPortal = type === "buyer" ? "buyer" : "seller";
+      const sellerBtn = document.getElementById("sellerPortalBtn");
+      const buyerBtn = document.getElementById("buyerPortalBtn");
+      const banner = document.getElementById("portalDescriptionBanner");
+      const loginTabBtn = document.getElementById("loginTabBtn");
+      const signupTabBtn = document.getElementById("signupTabBtn");
+      const loginSubmitBtn = document.getElementById("loginSubmitBtn");
+      const sendOtpBtn = document.getElementById("sendSignupOtpBtn");
+      const trialBtn = document.getElementById("trialPortalBtn");
+      const roleSelect = document.getElementById("signupRole");
+
+      if (selectedPortal === "seller") {
+        sellerBtn.className = "portal-btn active-seller";
+        buyerBtn.className = "portal-btn";
+        banner.className = "portal-banner seller-theme";
+        banner.innerHTML = "🏪 <strong>Seller Portal:</strong> Scan waste, view AI Offer & valuation, publish lots, and email quotes.";
+        loginTabBtn.textContent = "Seller Log In";
+        signupTabBtn.textContent = "Create Seller Account";
+        loginSubmitBtn.textContent = "🔒 Log In as Seller";
+        loginSubmitBtn.style.background = "var(--green)";
+        sendOtpBtn.textContent = "✉️ Send Seller Verification OTP";
+        sendOtpBtn.style.background = "var(--green)";
+        trialBtn.textContent = "⏱️ Try Seller View Free for 5 Mins (No Signup)";
+        document.getElementById("signupNameLabel").textContent = "Seller Name or Organization";
+        roleSelect.innerHTML = `
+          <option value="Seller — Household">Household Seller</option>
+          <option value="Seller — School / Institution / Office">School / Institution / Office</option>
+          <option value="Seller — Shop / Apartment Society">Shop / Apartment Society</option>
+        `;
+      } else {
+        buyerBtn.className = "portal-btn active-buyer";
+        sellerBtn.className = "portal-btn";
+        banner.className = "portal-banner buyer-theme";
+        banner.innerHTML = "🏭 <strong>Buyer Portal:</strong> Browse waste lots, pay sellers via PhonePe QR, and download PDF receipts.";
+        loginTabBtn.textContent = "Buyer Log In";
+        signupTabBtn.textContent = "Create Buyer Account";
+        loginSubmitBtn.textContent = "🔒 Log In as Buyer";
+        loginSubmitBtn.style.background = "var(--purple)";
+        sendOtpBtn.textContent = "✉️ Send Buyer Verification OTP";
+        sendOtpBtn.style.background = "var(--purple)";
+        trialBtn.textContent = "⏱️ Try Buyer View Free for 5 Mins (No Signup)";
+        document.getElementById("signupNameLabel").textContent = "Buyer / Recycling Company Name";
+        roleSelect.innerHTML = `
+          <option value="Buyer — Recycling Company">Recycling Company</option>
+          <option value="Buyer — Scrap Collector / Aggregator">Scrap Collector / Aggregator</option>
+          <option value="Buyer — Industrial Processor">Industrial Processor</option>
+        `;
+      }
+
+      document.getElementById("loginStatus").textContent = "";
+      document.getElementById("signupStatus").textContent = "";
+    }
+
     // --- AUTH TABS & FORGOT PASSWORD FLOW ---
     function switchAuthTab(tab) {
       document.getElementById("forgotPasswordPanel").style.display = "none";
+      document.getElementById("portalSwitcherRow").style.display = "grid";
+      document.getElementById("portalDescriptionBanner").style.display = "block";
       document.getElementById("authTabsRow").style.display = "grid";
 
       if (tab === "login") {
@@ -1100,6 +1240,8 @@
       if (loginEmailVal) {
         document.getElementById("resetEmail").value = loginEmailVal;
       }
+      document.getElementById("portalSwitcherRow").style.display = "none";
+      document.getElementById("portalDescriptionBanner").style.display = "none";
       document.getElementById("authTabsRow").style.display = "none";
       document.getElementById("loginFormSection").style.display = "none";
       document.getElementById("signupFormSection").style.display = "none";
@@ -1243,6 +1385,7 @@
         const fd = new FormData();
         fd.append("email", email);
         fd.append("password", password);
+        fd.append("expected_type", selectedPortal);
         const res = await fetch("/api/login", { method: "POST", body: fd });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Invalid email or password.");
@@ -1253,7 +1396,7 @@
         statusEl.textContent = "⚠️ " + err.message;
       } finally {
         btn.disabled = false;
-        btn.textContent = "🔒 Log In to EcoTrade AI";
+        btn.textContent = selectedPortal === "buyer" ? "🔒 Log In as Buyer" : "🔒 Log In as Seller";
       }
     }
 
@@ -1273,6 +1416,7 @@
         const fd = new FormData();
         fd.append("full_name", fullName);
         fd.append("email", email);
+        fd.append("account_type", selectedPortal);
         fd.append("role", role);
         fd.append("password", password);
 
@@ -1281,14 +1425,14 @@
         if (!res.ok) throw new Error(data.detail || "Failed to send OTP.");
 
         statusEl.className = "status-msg status-success";
-        statusEl.textContent = "✅ 6-digit OTP sent to " + data.email + ". Check your inbox!";
+        statusEl.textContent = `✅ 6-digit OTP sent to ${data.email} for your ${selectedPortal.toUpperCase()} account!`;
         document.getElementById("signupOtpBox").style.display = "block";
       } catch (err) {
         statusEl.className = "status-msg status-error";
         statusEl.textContent = "⚠️ " + err.message;
       } finally {
         btn.disabled = false;
-        btn.textContent = "✉️ Send Verification OTP to Email";
+        btn.textContent = selectedPortal === "buyer" ? "✉️ Send Buyer Verification OTP" : "✉️ Send Seller Verification OTP";
       }
     }
 
@@ -1317,17 +1461,25 @@
         statusEl.textContent = "⚠️ " + err.message;
       } finally {
         btn.disabled = false;
-        btn.textContent = "✅ Verify OTP & Activate Account";
+        btn.textContent = "✅ Verify OTP & Create Account";
       }
     }
 
     function startFreeTrial() {
-      const guestUser = { full_name: "5-Min Trial Guest", role: "Trial Explorer" };
+      const guestUser = {
+        full_name: selectedPortal === "buyer" ? "Buyer Trial" : "Seller Trial",
+        account_type: selectedPortal,
+        role: selectedPortal === "buyer" ? "Buyer Trial" : "Seller Trial",
+      };
       unlockApp(guestUser, true);
     }
 
+    // --- ROLE-BASED UI UNLOCK (STRICT SELLER vs BUYER SEPARATION) ---
     function unlockApp(user, isTrial) {
       currentUser = user;
+      const acctType = user.account_type || (user.role && user.role.toLowerCase().includes("buyer") ? "buyer" : "seller");
+      currentUser.account_type = acctType;
+
       document.getElementById("authOverlay").style.display = "none";
       const badge = document.getElementById("userBadge");
 
@@ -1336,26 +1488,47 @@
       if (isTrial) {
         let secondsLeft = 300;
         badge.className = "trial-pill";
-        badge.textContent = "⏱️ Trial: 05:00";
+        const labelPrefix = acctType === "buyer" ? "🏭 Buyer Trial" : "🏪 Seller Trial";
+        badge.textContent = `${labelPrefix}: 05:00`;
         trialTimerInterval = setInterval(() => {
           secondsLeft--;
           const m = String(Math.floor(secondsLeft / 60)).padStart(2, "0");
           const s = String(secondsLeft % 60).padStart(2, "0");
-          badge.textContent = `⏱️ Trial: ${m}:${s}`;
+          badge.textContent = `${labelPrefix}: ${m}:${s}`;
           if (secondsLeft <= 0) {
             clearInterval(trialTimerInterval);
-            alert("Your 5-minute free trial has ended. Please log in or create a free account to continue.");
+            alert("Your 5-minute free trial has ended. Please log in or create an account to continue.");
             logoutUser();
           }
         }, 1000);
       } else {
-        badge.className = "user-pill";
-        badge.textContent = `👤 ${user.full_name}`;
+        if (acctType === "buyer") {
+          badge.className = "buyer-pill";
+          badge.textContent = `🏭 Buyer: ${user.full_name}`;
+        } else {
+          badge.className = "user-pill";
+          badge.textContent = `🏪 Seller: ${user.full_name}`;
+        }
         document.getElementById("sellerLocationInput").value = user.full_name;
       }
 
-      loadListings();
-      loadImpact();
+      if (acctType === "seller") {
+        // SELLER VIEW: Show ONLY AI Scanner & Valuation/Quote card (NO PhonePe payment, NO Buyer tabs)
+        document.getElementById("buyerTabsNav").style.display = "none";
+        document.getElementById("buyerScannerPayWrapper").style.display = "none";
+        document.getElementById("valuationCardHeading").textContent = "📊 AI Valuation & Email Quote";
+        document.getElementById("tab-scanner").style.display = "grid";
+        document.getElementById("tab-marketplace").style.display = "none";
+        document.getElementById("tab-impact").style.display = "none";
+      } else {
+        // BUYER VIEW: Full Marketplace + PhonePe QR Payment + PDF Receipts + Scanner + Impact
+        document.getElementById("buyerTabsNav").style.display = "flex";
+        document.getElementById("buyerScannerPayWrapper").style.display = "block";
+        document.getElementById("valuationCardHeading").textContent = "📊 AI Valuation, Payment & Email Quote";
+        switchMainTab("marketplace", document.getElementById("navTabMarketplace"));
+        loadListings();
+        loadImpact();
+      }
     }
 
     function logoutUser() {
@@ -1367,7 +1540,7 @@
       switchAuthTab("login");
     }
 
-    // --- PHONEPE QR PAYMENT, 2-MIN TIMEOUT & PDF RECEIPT GENERATOR ---
+    // --- BUYER-ONLY PHONEPE QR PAYMENT, 2-MIN TIMEOUT & PDF RECEIPT GENERATOR ---
     function handleMissingQrImage(imgEl) {
       imgEl.style.display = "none";
       document.getElementById("qrUploadFallback").style.display = "block";
@@ -1424,17 +1597,20 @@
       }, 1000);
     }
 
-    function openPaymentModal() {
-      const amount = latestAnalysis ? latestAnalysis.eco_price : 10;
-      const title = latestAnalysis ? latestAnalysis.bundle_title : "Recyclable Waste Lot";
+    function openPaymentModalWithContext(ctx) {
+      if (!currentUser || currentUser.account_type !== "buyer") {
+        alert("Only Buyer accounts can make payments.");
+        return;
+      }
 
-      document.getElementById("modalPayAmount").textContent = "₹" + amount;
-      document.getElementById("modalPayItemTitle").textContent = title;
+      activePaymentContext = ctx;
+      document.getElementById("modalPayAmount").textContent = "₹" + ctx.amount;
+      document.getElementById("modalPayItemTitle").textContent = ctx.title;
       document.getElementById("paymentStatusMsg").textContent = "";
 
       const quoteEmail = document.getElementById("quoteRecipientEmail").value.trim();
       const userEmail = currentUser && currentUser.email ? currentUser.email : "";
-      document.getElementById("payReceiptEmail").value = quoteEmail || userEmail;
+      document.getElementById("payReceiptEmail").value = userEmail || quoteEmail;
 
       document.getElementById("paymentStepForm").style.display = "block";
       document.getElementById("paymentSuccessSection").style.display = "none";
@@ -1443,12 +1619,59 @@
       startPaymentTimer();
     }
 
+    function openScannerPaymentModal() {
+      openPaymentModalWithContext({
+        amount: latestAnalysis ? latestAnalysis.eco_price : 10,
+        title: latestAnalysis ? latestAnalysis.bundle_title : "Recyclable Waste Lot",
+        material: latestAnalysis ? latestAnalysis.primary_material : "Plastic",
+        weight: latestAnalysis ? latestAnalysis.total_weight_kg : 1.0,
+        seller: document.getElementById("sellerLocationInput").value.trim() || "EcoTrade Seller",
+        listingIds: [],
+      });
+    }
+
+    function paySingleListing(listingId) {
+      const item = allListings.find(l => l.id === listingId);
+      if (!item) return;
+      openPaymentModalWithContext({
+        amount: item.eco_price,
+        title: item.title,
+        material: item.material,
+        weight: item.weight,
+        seller: item.seller,
+        listingIds: [item.id],
+      });
+    }
+
+    function openCartPaymentModal() {
+      if (pickupCart.size === 0) {
+        alert("Select at least one waste lot in the marketplace first.");
+        return;
+      }
+      const selectedItems = allListings.filter(item => pickupCart.has(item.id));
+      const totalAmount = selectedItems.reduce((sum, it) => sum + Number(it.eco_price || 0), 0);
+      const totalWeight = selectedItems.reduce((sum, it) => sum + Number(it.weight || 0), 0).toFixed(1);
+      const title = selectedItems.length === 1
+        ? selectedItems[0].title
+        : `${selectedItems.length} Recyclable Lots Bundle`;
+      const sellers = Array.from(new Set(selectedItems.map(i => i.seller))).join(", ");
+
+      openPaymentModalWithContext({
+        amount: totalAmount,
+        title,
+        material: selectedItems[0].material,
+        weight: Number(totalWeight),
+        seller: sellers,
+        listingIds: selectedItems.map(i => i.id),
+      });
+    }
+
     function closePaymentModal() {
       clearPaymentTimer();
       document.getElementById("paymentModal").style.display = "none";
     }
 
-    // Pure-JavaScript Vector PDF 1.4 Generator (Zero external dependencies)
+    // Pure-JavaScript Vector PDF 1.4 Generator
     function buildReceiptPdfBlob(details) {
       const esc = (s) =>
         String(s || "")
@@ -1458,19 +1681,15 @@
           .replace(/\)/g, "\\)");
 
       const lines = [
-        // Top dark-green header bar
         "0.024 0.306 0.231 rg 0 742 595 100 re f",
         "BT /F2 22 Tf 1 1 1 rg 40 798 Td (EcoTrade AI) Tj ET",
-        "BT /F1 11 Tf 0.65 0.95 0.82 rg 40 776 Td (OFFICIAL PHONEPE / UPI PAYMENT RECEIPT) Tj ET",
-        // PAID badge on header right
+        "BT /F1 11 Tf 0.65 0.95 0.82 rg 40 776 Td (OFFICIAL PHONEPE / UPI BUYER PAYMENT RECEIPT) Tj ET",
         "0.86 0.99 0.91 rg 455 776 100 32 re f",
         "BT /F2 13 Tf 0.08 0.50 0.24 rg 482 787 Td (PAID) Tj ET",
-        // Amount highlight box
         "0.94 0.99 0.96 rg 40 645 515 78 re f",
         "0.53 0.94 0.67 RG 1 w 40 645 515 78 re S",
         "BT /F1 11 Tf 0.28 0.33 0.41 rg 58 698 Td (TOTAL AMOUNT PAID \\(INR\\)) Tj ET",
         `BT /F2 26 Tf 0.08 0.50 0.24 rg 58 665 Td (Rs. ${esc(details.amount)}.00) Tj ET`,
-        // Receipt details table rows
       ];
 
       const rows = [
@@ -1479,7 +1698,7 @@
         ["Payment Date & Time", details.paidAt],
         ["Payment Method", "PhonePe / UPI QR"],
         ["Transaction Ref", details.txnRef],
-        ["Recipient Email", details.recipientEmail],
+        ["Buyer Email", details.recipientEmail],
         ["Seller / Location", details.seller.slice(0, 38)],
         ["Waste Lot Title", details.title.slice(0, 38)],
         ["Material & Weight", `${details.material} (${details.weight} kg)`],
@@ -1579,12 +1798,8 @@
         minute: "2-digit",
       });
 
-      const amount = latestAnalysis ? latestAnalysis.eco_price : 10;
-      const title = latestAnalysis ? latestAnalysis.bundle_title : "Recyclable Waste Lot";
-      const material = latestAnalysis ? latestAnalysis.primary_material : "Plastic";
-      const weight = latestAnalysis ? latestAnalysis.total_weight_kg : 1.0;
-      const seller = document.getElementById("sellerLocationInput").value.trim() || "EcoTrade Seller";
-      const payerName = currentUser ? currentUser.full_name : "EcoTrade Customer";
+      const { amount, title, material, weight, seller, listingIds } = activePaymentContext;
+      const payerName = currentUser ? currentUser.full_name : "EcoTrade Buyer";
 
       try {
         const pdfBlob = buildReceiptPdfBlob({
@@ -1611,6 +1826,7 @@
         fd.append("amount", amount);
         fd.append("utr_number", txnRef);
         fd.append("elapsed_seconds", elapsedSeconds);
+        fd.append("listing_ids_json", JSON.stringify(listingIds || []));
         fd.append("paid_at", paidAt);
         fd.append("receipt_pdf", pdfBlob, `${receiptNo}.pdf`);
 
@@ -1620,7 +1836,13 @@
 
         clearPaymentTimer();
 
-        // Populate on-screen receipt summary & show Payment Successfully Completed banner
+        if (listingIds && listingIds.length > 0) {
+          listingIds.forEach(id => pickupCart.delete(id));
+          updateCartSummaryText();
+          loadListings();
+          loadImpact();
+        }
+
         document.getElementById("successEmailNote").textContent =
           `PDF receipt (${receiptNo}.pdf) has been generated and emailed to ${email}.`;
         document.getElementById("receiptSummaryDetails").innerHTML = `
@@ -1636,7 +1858,6 @@
         document.getElementById("paymentStepForm").style.display = "none";
         document.getElementById("paymentSuccessSection").style.display = "block";
 
-        // Automatically trigger PDF download
         downloadReceiptPdf();
       } catch (err) {
         statusEl.className = "status-msg status-error";
@@ -1649,10 +1870,10 @@
       }
     }
 
-    // --- MAIN DASHBOARD NAVIGATION ---
+    // --- BUYER NAVIGATION TABS ---
     function switchMainTab(tabName, btnEl) {
       document.querySelectorAll(".main-tab").forEach(b => b.classList.remove("active"));
-      btnEl.classList.add("active");
+      if (btnEl) btnEl.classList.add("active");
       document.getElementById("tab-scanner").style.display = tabName === "scanner" ? "grid" : "none";
       document.getElementById("tab-marketplace").style.display = tabName === "marketplace" ? "block" : "none";
       document.getElementById("tab-impact").style.display = tabName === "impact" ? "block" : "none";
@@ -1782,6 +2003,10 @@
         });
 
         document.getElementById("scanResultPanel").style.display = "block";
+        // Ensure PhonePe payment button stays strictly hidden in Seller accounts
+        document.getElementById("buyerScannerPayWrapper").style.display =
+          currentUser && currentUser.account_type === "buyer" ? "block" : "none";
+
         statusEl.className = "status-msg status-success";
         statusEl.textContent = "✅ AI detection complete!";
       } catch (err) {
@@ -1817,7 +2042,7 @@
       const material = latestAnalysis ? latestAnalysis.primary_material : "Plastic";
       const weight = latestAnalysis ? latestAnalysis.total_weight_kg : 5.0;
       const notes = latestAnalysis ? `${latestAnalysis.quality_grade} • ${latestAnalysis.recyclability_notes}` : "Sorted clean lot";
-      const seller = document.getElementById("sellerLocationInput").value.trim() || "Local Household";
+      const seller = document.getElementById("sellerLocationInput").value.trim() || "Local Seller";
 
       const fd = new FormData();
       fd.append("title", title);
@@ -1830,8 +2055,10 @@
 
       const res = await fetch("/api/listings", { method: "POST", body: fd });
       if (res.ok) {
-        alert("✅ Waste lot published to the EcoTrade AI Marketplace!");
-        loadListings();
+        alert("✅ Waste lot published to the EcoTrade AI Marketplace for Buyers!");
+        if (currentUser && currentUser.account_type === "buyer") {
+          loadListings();
+        }
       }
     }
 
@@ -1881,7 +2108,7 @@
       }
     }
 
-    // --- MARKETPLACE & CHECKOUT ---
+    // --- BUYER MARKETPLACE & CART ---
     function haversineKm(lat1, lon1, lat2, lon2) {
       const R = 6371;
       const dLat = ((lat2 - lat1) * Math.PI) / 180;
@@ -1895,6 +2122,7 @@
     async function loadListings() {
       const res = await fetch("/api/listings");
       allListings = await res.json();
+      updateCartSummaryText();
       renderListings();
     }
 
@@ -1903,6 +2131,13 @@
       document.querySelectorAll(".filter-chip").forEach(c => c.classList.remove("active"));
       btnEl.classList.add("active");
       renderListings();
+    }
+
+    function updateCartSummaryText() {
+      const selectedItems = allListings.filter(item => pickupCart.has(item.id));
+      const total = selectedItems.reduce((sum, it) => sum + Number(it.eco_price || 0), 0);
+      document.getElementById("cartSummary").textContent =
+        `Cart: ${selectedItems.length} item${selectedItems.length === 1 ? "" : "s"} (₹${total})`;
     }
 
     function renderListings() {
@@ -1936,12 +2171,15 @@
                 <span style="font-size:12px; text-decoration:line-through; color:var(--slate-500);">Market: ₹${item.market_price}</span>
                 <strong style="font-size:16px; color:var(--green-dark);">EcoPrice: ₹${item.eco_price}</strong>
               </div>
-              <div style="display:flex; gap:8px;">
+              <div style="display:flex; gap:6px; margin-bottom:6px;">
                 <a href="${mapsUrl}" target="_blank" rel="noopener" class="btn-sm" style="flex:1; justify-content:center;">🧭 Navigate</a>
                 <button type="button" class="btn-sm" style="flex:1; justify-content:center; background:${inCart ? "#dcfce7" : "#0f172a"}; color:${inCart ? "#15803d" : "#fff"};" onclick="toggleCart(${item.id})">
-                  ${inCart ? "✓ Selected" : "+ Add Pickup"}
+                  ${inCart ? "✓ In Cart" : "+ Add Cart"}
                 </button>
               </div>
+              <button type="button" class="btn-phonepe" style="padding: 8px 10px; font-size: 13px;" onclick="paySingleListing(${item.id})">
+                💳 Pay Now (PhonePe QR) — ₹${item.eco_price}
+              </button>
             </div>
           </div>
         `;
@@ -1951,27 +2189,8 @@
     function toggleCart(id) {
       if (pickupCart.has(id)) pickupCart.delete(id);
       else pickupCart.add(id);
-      document.getElementById("cartSummary").textContent = `Cart: ${pickupCart.size} item${pickupCart.size === 1 ? "" : "s"}`;
+      updateCartSummaryText();
       renderListings();
-    }
-
-    async function checkoutCart() {
-      if (pickupCart.size === 0) {
-        alert("Select at least one waste lot first.");
-        return;
-      }
-      const res = await fetch("/api/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Array.from(pickupCart)),
-      });
-      if (res.ok) {
-        pickupCart.clear();
-        document.getElementById("cartSummary").textContent = "Cart: 0 items";
-        alert("✅ Pickup confirmed! Environmental CO₂ savings updated.");
-        loadListings();
-        loadImpact();
-      }
     }
 
     // --- ENVIRONMENTAL IMPACT DASHBOARD ---

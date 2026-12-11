@@ -28,7 +28,7 @@ except ImportError:
 
 load_dotenv()
 
-app = FastAPI(title="EcoTrade AI — Full-Stack Vision, OTP Auth, PDF Receipts & Neon Postgres")
+app = FastAPI(title="EcoTrade AI — Separate Seller & Buyer Portals, Vision, OTP & PDF Receipts")
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
@@ -96,6 +96,12 @@ def get_db():
 
 def placeholder() -> str:
     return "%s" if USE_POSTGRES else "?"
+
+def normalize_account_type(role_str: str) -> str:
+    lower = (role_str or "").strip().lower()
+    if "buyer" in lower or "collector" in lower or "recycling company" in lower:
+        return "buyer"
+    return "seller"
 
 # --- SECURITY & EMAIL HELPERS ---
 def hash_password(password: str) -> str:
@@ -196,11 +202,11 @@ def send_email_message(recipient: str, subject: str, body: str):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to deliver email: {str(e)}")
 
-def send_otp_email(recipient: str, full_name: str, otp_code: str):
-    subject = f"🔐 {otp_code} is your EcoTrade AI Verification Code"
+def send_otp_email(recipient: str, full_name: str, otp_code: str, account_label: str):
+    subject = f"🔐 {otp_code} is your EcoTrade AI {account_label} Verification Code"
     body = f"""Hello {full_name},
 
-Welcome to EcoTrade AI! Use the 6-digit One-Time Password (OTP) below to verify your email address and activate your account:
+Welcome to EcoTrade AI ({account_label} Portal)! Use the 6-digit One-Time Password (OTP) below to verify your email address and activate your account:
 
     OTP Code: {otp_code}
 
@@ -319,12 +325,13 @@ def init_db():
 
 init_db()
 
-# --- AUTHENTICATION ENDPOINTS ---
+# --- SEPARATE SELLER & BUYER AUTHENTICATION ENDPOINTS ---
 @app.post("/api/signup/request-otp")
 async def request_signup_otp(
     full_name: str = Form(...),
     email: str = Form(...),
-    role: str = Form("Household Seller"),
+    account_type: str = Form("seller"),
+    role: str = Form(""),
     password: str = Form(...),
 ):
     if len(full_name.strip()) < 2:
@@ -332,28 +339,35 @@ async def request_signup_otp(
     if len(password) < 6:
         raise HTTPException(status_code=400, detail="Password must be at least 6 characters long.")
 
+    clean_type = "buyer" if account_type.strip().lower() == "buyer" else "seller"
+    display_role = role.strip() or ("Waste Buyer / Recycler" if clean_type == "buyer" else "Waste Seller")
     clean_email = validate_real_email(email)
     p = placeholder()
 
     conn = get_db()
     cursor = conn.cursor()
-    cursor.execute(f"SELECT id FROM users WHERE email = {p}", (clean_email,))
+    cursor.execute(f"SELECT id, role FROM users WHERE email = {p}", (clean_email,))
     existing = cursor.fetchone()
     conn.close()
     if existing:
-        raise HTTPException(status_code=400, detail="An account with this email already exists. Please log in.")
+        existing_type = normalize_account_type(existing["role"]).capitalize()
+        raise HTTPException(
+            status_code=400,
+            detail=f"This email is already registered as a {existing_type} account. Please log in under the {existing_type} tab."
+        )
 
     otp_code = f"{secrets.randbelow(900000) + 100000}"
     PENDING_OTPS[clean_email] = {
         "otp": otp_code,
         "expires_at": time.time() + 600,
         "full_name": full_name.strip(),
-        "role": role,
+        "account_type": clean_type,
+        "role": display_role,
         "password_hash": hash_password(password),
     }
 
-    send_otp_email(clean_email, full_name.strip(), otp_code)
-    return {"status": "otp_sent", "email": clean_email}
+    send_otp_email(clean_email, full_name.strip(), otp_code, clean_type.capitalize())
+    return {"status": "otp_sent", "email": clean_email, "account_type": clean_type}
 
 @app.post("/api/signup/verify-otp")
 async def verify_signup_otp(
@@ -405,6 +419,7 @@ async def verify_signup_otp(
         "id": user_id,
         "full_name": record["full_name"],
         "email": clean_email,
+        "account_type": record["account_type"],
         "role": record["role"],
         "token": token,
     }
@@ -413,6 +428,7 @@ async def verify_signup_otp(
 async def login_user(
     email: str = Form(...),
     password: str = Form(...),
+    expected_type: str = Form(""),
 ):
     clean_email = email.strip().lower()
     p = placeholder()
@@ -425,6 +441,15 @@ async def login_user(
         conn.close()
         raise HTTPException(status_code=401, detail="Invalid email or password.")
 
+    actual_type = normalize_account_type(user["role"])
+    req_type = expected_type.strip().lower()
+    if req_type in ("seller", "buyer") and actual_type != req_type:
+        conn.close()
+        raise HTTPException(
+            status_code=403,
+            detail=f"This email belongs to a {actual_type.upper()} account. Please switch to the {actual_type.capitalize()} Portal tab to log in."
+        )
+
     token = secrets.token_urlsafe(32)
     cursor.execute(f"UPDATE users SET session_token = {p} WHERE id = {p}", (token, user["id"]))
     conn.commit()
@@ -434,6 +459,7 @@ async def login_user(
         "id": user["id"],
         "full_name": user["full_name"],
         "email": user["email"],
+        "account_type": actual_type,
         "role": user["role"],
         "token": token,
     }
@@ -516,12 +542,12 @@ async def reset_password_with_otp(
     del PENDING_RESET_OTPS[clean_email]
     return {"status": "password_updated", "email": clean_email}
 
-# --- PHONEPE / UPI QR PAYMENT & PDF RECEIPT ENDPOINT ---
+# --- BUYER PHONEPE / UPI QR PAYMENT & PDF RECEIPT ENDPOINT ---
 @app.post("/api/payments/confirm")
 async def confirm_upi_payment(
     receipt_no: str = Form(""),
     recipient_email: str = Form(...),
-    payer_name: str = Form("EcoTrade Customer"),
+    payer_name: str = Form("EcoTrade Buyer"),
     seller: str = Form("EcoTrade Seller"),
     title: str = Form("Recyclable Waste Lot"),
     material: str = Form("Plastic"),
@@ -529,6 +555,7 @@ async def confirm_upi_payment(
     amount: int = Form(...),
     utr_number: str = Form(""),
     elapsed_seconds: int = Form(0),
+    listing_ids_json: str = Form("[]"),
     paid_at: str = Form(""),
     receipt_pdf: Optional[UploadFile] = File(None),
 ):
@@ -566,6 +593,26 @@ async def confirm_upi_payment(
             (final_receipt_no, clean_email, payer_name.strip(), seller.strip(), title.strip(), material, weight, amount, final_txn_ref, "PhonePe UPI QR"),
         )
         payment_id = cursor.lastrowid
+
+    # If buyer paid for marketplace listing(s), move them to completed_orders & update CO2 impact
+    try:
+        paid_ids = json.loads(listing_ids_json)
+    except Exception:
+        paid_ids = []
+
+    if isinstance(paid_ids, list) and paid_ids:
+        for item_id in paid_ids:
+            cursor.execute(f"SELECT * FROM listings WHERE id = {p}", (int(item_id),))
+            row = cursor.fetchone()
+            if row:
+                co2_saved = round(float(row["weight"]) * CO2_SAVINGS_PER_KG.get(row["material"], 1.2), 2)
+                cursor.execute(
+                    f"""INSERT INTO completed_orders (title, material, weight, co2_saved_kg, eco_price)
+                       VALUES ({p}, {p}, {p}, {p}, {p})""",
+                    (row["title"], row["material"], row["weight"], co2_saved, row["eco_price"]),
+                )
+                cursor.execute(f"DELETE FROM listings WHERE id = {p}", (int(item_id),))
+
     conn.commit()
     conn.close()
 
