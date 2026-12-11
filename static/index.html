@@ -495,7 +495,7 @@
       align-items: center;
     }
 
-    /* --- PHONEPE QR BOX --- */
+    /* --- PHONEPE QR BOX & TIMER --- */
     .qr-box {
       background: #faf5ff;
       border: 1.5px dashed #c084fc;
@@ -503,6 +503,24 @@
       padding: 14px;
       text-align: center;
       margin-bottom: 12px;
+    }
+
+    .timer-badge {
+      display: inline-block;
+      background: #ede9fe;
+      color: var(--purple-dark);
+      border: 1px solid #d8b4fe;
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12.5px;
+      font-weight: 800;
+      margin-bottom: 8px;
+    }
+
+    .timer-badge.urgent {
+      background: #fee2e2;
+      color: var(--red);
+      border-color: #fca5a5;
     }
 
     .qr-box img {
@@ -514,6 +532,15 @@
       padding: 6px;
       margin: 8px auto;
       display: block;
+    }
+
+    .utr-hint {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-top: 4px;
+      color: var(--slate-500);
     }
 
     /* --- MARKETPLACE & IMPACT --- */
@@ -758,6 +785,7 @@
 
       <div id="paymentStepForm">
         <div class="qr-box">
+          <div id="paymentTimerBadge" class="timer-badge">⏳ Payment closes in: 02:00</div>
           <div style="font-size: 12.5px; font-weight: 700; color: var(--purple);">
             Scan with PhonePe, GPay, or Paytm
           </div>
@@ -778,7 +806,21 @@
 
         <div class="form-group">
           <label for="payUtrInput">12-Digit PhonePe / UPI Ref (UTR) Number *</label>
-          <input type="text" id="payUtrInput" class="form-control" maxlength="20" placeholder="e.g., 434512890123" />
+          <input
+            type="text"
+            id="payUtrInput"
+            class="form-control"
+            inputmode="numeric"
+            pattern="[0-9]{12}"
+            maxlength="12"
+            placeholder="e.g., 434512890123"
+            oninput="handleUtrInput(this)"
+            style="letter-spacing: 1.5px; font-weight: 700;"
+          />
+          <div class="utr-hint">
+            <span id="utrStatusHint">Enter exact 12-digit UTR from PhonePe</span>
+            <span id="utrDigitCounter">0 / 12 digits</span>
+          </div>
         </div>
 
         <div class="form-group">
@@ -878,7 +920,6 @@
             </div>
           </div>
 
-          <!-- MAKE PAYMENT BUTTON (PHONEPE QR) -->
           <button type="button" class="btn-phonepe" onclick="openPaymentModal()">
             💳 Make Payment (PhonePe QR)
           </button>
@@ -978,6 +1019,9 @@
     // --- GLOBAL STATE ---
     let currentUser = null;
     let trialTimerInterval = null;
+    let paymentTimerInterval = null;
+    let paymentSecondsLeft = 120;
+    let paymentOpenedAt = 0;
     let currentScanFile = null;
     let latestAnalysis = null;
     let latestReceiptNo = "RCT-0000";
@@ -1297,13 +1341,14 @@
 
     function logoutUser() {
       if (trialTimerInterval) clearInterval(trialTimerInterval);
+      clearPaymentTimer();
       localStorage.removeItem("ecotrade_user");
       currentUser = null;
       document.getElementById("authOverlay").style.display = "flex";
       switchAuthTab("login");
     }
 
-    // --- PHONEPE QR PAYMENT & RECEIPT GENERATION ---
+    // --- PHONEPE QR PAYMENT, 2-MIN TIMEOUT & UTR VALIDATION ---
     function handleMissingQrImage(imgEl) {
       imgEl.style.display = "none";
       document.getElementById("qrUploadFallback").style.display = "block";
@@ -1318,13 +1363,93 @@
       document.getElementById("qrUploadFallback").style.display = "none";
     }
 
+    function clearPaymentTimer() {
+      if (paymentTimerInterval) {
+        clearInterval(paymentTimerInterval);
+        paymentTimerInterval = null;
+      }
+    }
+
+    function isValidUpiUtr(utr) {
+      const clean = (utr || "").trim();
+      if (!/^\d{12}$/.test(clean)) return false;
+      if (new Set(clean).size === 1) return false;
+      const blocked = new Set(["123456789012", "012345678901", "987654321098", "210987654321"]);
+      if (blocked.has(clean)) return false;
+
+      // NPCI 12-digit UPI RRN check: digits 2-4 = Julian day (001-366), digits 5-6 = hour (00-23)
+      const julianDay = parseInt(clean.slice(1, 4), 10);
+      const hour = parseInt(clean.slice(4, 6), 10);
+      return julianDay >= 1 && julianDay <= 366 && hour >= 0 && hour <= 23;
+    }
+
+    function handleUtrInput(inputEl) {
+      // Allow digits only and cap at 12 characters
+      inputEl.value = inputEl.value.replace(/\D/g, "").slice(0, 12);
+      const len = inputEl.value.length;
+      const counterEl = document.getElementById("utrDigitCounter");
+      const hintEl = document.getElementById("utrStatusHint");
+
+      counterEl.textContent = `${len} / 12 digits`;
+      if (len === 0) {
+        hintEl.style.color = "#64748b";
+        hintEl.textContent = "Enter exact 12-digit UTR from PhonePe";
+      } else if (len < 12) {
+        hintEl.style.color = "#d97706";
+        hintEl.textContent = `${12 - len} more digit${12 - len === 1 ? "" : "s"} required`;
+      } else if (isValidUpiUtr(inputEl.value)) {
+        hintEl.style.color = "#16a34a";
+        hintEl.textContent = "✓ Valid 12-digit UPI UTR format";
+      } else {
+        hintEl.style.color = "#dc2626";
+        hintEl.textContent = "✕ Invalid UTR number";
+      }
+    }
+
+    function startPaymentTimer() {
+      clearPaymentTimer();
+      paymentSecondsLeft = 120;
+      paymentOpenedAt = Date.now();
+
+      const badge = document.getElementById("paymentTimerBadge");
+      const statusEl = document.getElementById("paymentStatusMsg");
+      const confirmBtn = document.getElementById("confirmPayBtn");
+
+      badge.className = "timer-badge";
+      badge.textContent = "⏳ Payment closes in: 02:00";
+      confirmBtn.disabled = false;
+
+      paymentTimerInterval = setInterval(() => {
+        paymentSecondsLeft--;
+        const mins = String(Math.max(0, Math.floor(paymentSecondsLeft / 60))).padStart(2, "0");
+        const secs = String(Math.max(0, paymentSecondsLeft % 60)).padStart(2, "0");
+        badge.textContent = `⏳ Payment closes in: ${mins}:${secs}`;
+
+        if (paymentSecondsLeft <= 30) {
+          badge.classList.add("urgent");
+        }
+
+        if (paymentSecondsLeft <= 0) {
+          clearPaymentTimer();
+          confirmBtn.disabled = true;
+          statusEl.className = "status-msg status-error";
+          statusEl.textContent = "⏱️ Payment time limit (2 minutes) expired. Closing payment window...";
+          setTimeout(() => {
+            closePaymentModal();
+          }, 1500);
+        }
+      }, 1000);
+    }
+
     function openPaymentModal() {
       const amount = latestAnalysis ? latestAnalysis.eco_price : 10;
       const title = latestAnalysis ? latestAnalysis.bundle_title : "Recyclable Waste Lot";
 
       document.getElementById("modalPayAmount").textContent = "₹" + amount;
       document.getElementById("modalPayItemTitle").textContent = title;
-      document.getElementById("payUtrInput").value = "";
+      const utrInput = document.getElementById("payUtrInput");
+      utrInput.value = "";
+      handleUtrInput(utrInput);
       document.getElementById("paymentStatusMsg").textContent = "";
 
       const quoteEmail = document.getElementById("quoteRecipientEmail").value.trim();
@@ -1334,9 +1459,12 @@
       document.getElementById("paymentStepForm").style.display = "block";
       document.getElementById("receiptPreviewSection").style.display = "none";
       document.getElementById("paymentModal").style.display = "flex";
+
+      startPaymentTimer();
     }
 
     function closePaymentModal() {
+      clearPaymentTimer();
       document.getElementById("paymentModal").style.display = "none";
     }
 
@@ -1344,11 +1472,9 @@
       const canvas = document.getElementById("receiptCanvas");
       const ctx = canvas.getContext("2d");
 
-      // Background
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, 600, 760);
 
-      // Top Header Banner
       ctx.fillStyle = "#064e3b";
       ctx.fillRect(0, 0, 600, 120);
 
@@ -1359,7 +1485,6 @@
       ctx.fillStyle = "#a7f3d0";
       ctx.fillText("OFFICIAL UPI / PHONEPE PAYMENT RECEIPT", 32, 86);
 
-      // Paid Stamp Badge
       ctx.fillStyle = "#dcfce7";
       ctx.fillRect(420, 34, 148, 46);
       ctx.strokeStyle = "#16a34a";
@@ -1369,7 +1494,6 @@
       ctx.font = "bold 18px sans-serif";
       ctx.fillText("✓ PAID", 460, 63);
 
-      // Amount Highlight Box
       ctx.fillStyle = "#f0fdf4";
       ctx.fillRect(32, 145, 536, 95);
       ctx.strokeStyle = "#86efac";
@@ -1383,7 +1507,6 @@
       ctx.font = "bold 36px sans-serif";
       ctx.fillText(`₹${details.amount}.00`, 52, 220);
 
-      // Line Items Table
       const rows = [
         ["Receipt Number", details.receiptNo],
         ["Payment Date", details.paidAt],
@@ -1417,7 +1540,6 @@
         y += 46;
       });
 
-      // Footer
       ctx.fillStyle = "#64748b";
       ctx.font = "13px sans-serif";
       ctx.fillText("Thank you for recycling and reducing CO₂ emissions with EcoTrade AI.", 36, 695);
@@ -1434,19 +1556,28 @@
       const statusEl = document.getElementById("paymentStatusMsg");
       const btn = document.getElementById("confirmPayBtn");
 
-      if (utr.length < 6) {
+      if (paymentSecondsLeft <= 0) {
         statusEl.className = "status-msg status-error";
-        statusEl.textContent = "⚠️ Enter your 12-digit PhonePe / UPI UTR reference number.";
+        statusEl.textContent = "⏱️ Payment session expired. Please reopen Make Payment.";
+        setTimeout(() => closePaymentModal(), 1000);
         return;
       }
+
+      if (!isValidUpiUtr(utr)) {
+        statusEl.className = "status-msg status-error";
+        statusEl.textContent = "⚠️ Invalid 12-Digit PhonePe / UPI Ref (UTR) Number. Receipt was NOT generated or sent.";
+        return;
+      }
+
       if (!email) {
         statusEl.className = "status-msg status-error";
         statusEl.textContent = "⚠️ Enter the email address where the receipt should be sent.";
         return;
       }
 
+      const elapsedSeconds = Math.floor((Date.now() - paymentOpenedAt) / 1000);
       btn.disabled = true;
-      btn.textContent = "⏳ Generating Receipt & Sending Email...";
+      btn.textContent = "⏳ Verifying UTR & Emailing Receipt...";
       statusEl.textContent = "";
 
       const now = new Date();
@@ -1493,6 +1624,7 @@
         fd.append("weight", weight);
         fd.append("amount", amount);
         fd.append("utr_number", utr);
+        fd.append("elapsed_seconds", elapsedSeconds);
         fd.append("paid_at", paidAt);
         if (receiptBlob) {
           fd.append("receipt_image", receiptBlob, `${receiptNo}.png`);
@@ -1500,15 +1632,18 @@
 
         const res = await fetch("/api/payments/confirm", { method: "POST", body: fd });
         const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Failed to confirm payment.");
+        if (!res.ok) throw new Error(data.detail || "Invalid UTR or payment verification failed.");
 
+        clearPaymentTimer();
         document.getElementById("paymentStepForm").style.display = "none";
         document.getElementById("receiptPreviewSection").style.display = "block";
       } catch (err) {
         statusEl.className = "status-msg status-error";
         statusEl.textContent = "⚠️ " + err.message;
       } finally {
-        btn.disabled = false;
+        if (paymentSecondsLeft > 0) {
+          btn.disabled = false;
+        }
         btn.textContent = "✅ Confirm Payment & Email Receipt";
       }
     }

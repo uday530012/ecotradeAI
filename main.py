@@ -97,7 +97,7 @@ def get_db():
 def placeholder() -> str:
     return "%s" if USE_POSTGRES else "?"
 
-# --- SECURITY & EMAIL HELPERS ---
+# --- SECURITY, UTR & EMAIL HELPERS ---
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
     pwd_hash = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000).hex()
@@ -134,6 +134,33 @@ def validate_real_email(email: str) -> str:
         )
 
     return clean_email
+
+def validate_upi_utr(utr: str) -> str:
+    clean_utr = utr.strip()
+    if not re.fullmatch(r"\d{12}", clean_utr):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid UTR number. Enter a valid 12-digit PhonePe / UPI Ref number (digits only)."
+        )
+
+    if len(set(clean_utr)) == 1 or clean_utr in {
+        "123456789012", "012345678901", "987654321098", "210987654321"
+    }:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid UTR number. Repeated or dummy digit sequences are not accepted."
+        )
+
+    # Validate NPCI UPI 12-digit RRN structure: Y + DDD (001-366) + HH (00-23) + 6-digit seq
+    julian_day = int(clean_utr[1:4])
+    hour = int(clean_utr[4:6])
+    if not (1 <= julian_day <= 366 and 0 <= hour <= 23):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid 12-digit PhonePe / UPI Ref (UTR) number. Receipt was not generated or sent."
+        )
+
+    return clean_utr
 
 def send_via_google_script(recipient: str, subject: str, body: str, attachment: Optional[dict] = None):
     webhook_url = os.getenv("GMAIL_WEBHOOK_URL")
@@ -528,13 +555,18 @@ async def confirm_upi_payment(
     weight: float = Form(1.0),
     amount: int = Form(...),
     utr_number: str = Form(...),
+    elapsed_seconds: int = Form(0),
     paid_at: str = Form(""),
     receipt_image: Optional[UploadFile] = File(None),
 ):
+    if elapsed_seconds > 125:
+        raise HTTPException(
+            status_code=400,
+            detail="Payment session timed out (2-minute limit exceeded). Please reopen Make Payment."
+        )
+
     clean_email = validate_real_email(recipient_email)
-    clean_utr = utr_number.strip()
-    if len(clean_utr) < 6:
-        raise HTTPException(status_code=400, detail="Please enter a valid 12-digit PhonePe / UPI UTR number.")
+    clean_utr = validate_upi_utr(utr_number)
     if amount <= 0:
         raise HTTPException(status_code=400, detail="Payment amount must be greater than ₹0.")
 
@@ -544,6 +576,16 @@ async def confirm_upi_payment(
 
     conn = get_db()
     cursor = conn.cursor()
+
+    # Prevent duplicate UTR submissions
+    cursor.execute(f"SELECT id FROM payments WHERE utr_number = {p}", (clean_utr,))
+    if cursor.fetchone():
+        conn.close()
+        raise HTTPException(
+            status_code=400,
+            detail="This 12-digit UTR number has already been used for another payment receipt."
+        )
+
     if USE_POSTGRES:
         cursor.execute(
             f"""INSERT INTO payments 
