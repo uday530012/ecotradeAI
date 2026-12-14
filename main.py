@@ -28,7 +28,7 @@ except ImportError:
 
 load_dotenv()
 
-app = FastAPI(title="EcoTrade AI — Market-Rate & Custom Pricing, Separate Portals & Neon Postgres")
+app = FastAPI(title="EcoTrade AI — Live Editable Weight, Market-Rate & Custom Pricing")
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
@@ -43,7 +43,7 @@ DISPOSABLE_DOMAINS = {
     "yopmail.com", "throwawaymail.com", "trashmail.com", "fakeinbox.com"
 }
 
-# Standard Indian scrap market rates (₹ per kg)
+# Standard scrap market rates (₹ per kg)
 MARKET_RATES = {
     "Plastic": 15,
     "Paper": 12,
@@ -61,7 +61,7 @@ CO2_SAVINGS_PER_KG = {
 }
 
 class DetectedWasteItem(BaseModel):
-    label: str = Field(description="Specific item label, e.g., 'Crushed PET Bottle' or 'Cardboard Box'")
+    label: str = Field(description="Specific item label, e.g., 'PET Bottles Cluster' or 'Cardboard Box'")
     material_type: Literal["Plastic", "Paper", "Metal", "Glass", "E-Waste"]
     estimated_weight_kg: float = Field(description="Realistic estimated weight in kg for this detected object/cluster")
     box_2d: List[int] = Field(description="2D bounding box [ymin, xmin, ymax, xmax] normalized to 0-1000")
@@ -697,16 +697,19 @@ async def analyze_waste(image: UploadFile = File(...)):
         analysis = AdvancedWasteAnalysis.model_validate_json(response.text)
 
         total_weight = 0.0
+        exact_market_total = 0.0
         for item in analysis.detected_items:
-            total_weight += max(0.01, float(item.estimated_weight_kg))
+            w = max(0.01, float(item.estimated_weight_kg))
+            total_weight += w
+            exact_market_total += w * MARKET_RATES.get(item.material_type, 15)
 
         if total_weight <= 0:
             total_weight = 1.0
+            exact_market_total = float(MARKET_RATES.get(analysis.primary_material, 15))
 
         total_weight = round(total_weight, 2)
         rate_per_kg = MARKET_RATES.get(analysis.primary_material, 15)
-        exact_market_price = round(total_weight * rate_per_kg, 2)
-        rounded_market_price = max(1, round(exact_market_price))
+        rounded_market_price = max(1, round(exact_market_total))
 
         return {
             "primary_material": analysis.primary_material,
@@ -715,7 +718,7 @@ async def analyze_waste(image: UploadFile = File(...)):
             "recyclability_notes": analysis.recyclability_notes,
             "total_weight_kg": total_weight,
             "rate_per_kg": rate_per_kg,
-            "exact_market_price": exact_market_price,
+            "exact_market_price": round(exact_market_total, 2),
             "market_price": rounded_market_price,
             "eco_price": rounded_market_price,
             "detected_items": [item.model_dump() for item in analysis.detected_items],
@@ -752,7 +755,7 @@ Here are your recyclable waste quote details from EcoTrade AI (scanned photo att
 - Notes / Pricing Basis: {notes or "Standard market rate"}
 
 Pricing Breakdown:
-- Market Rate Value: {market_price}
+- Standard Market Value: {market_price}
 - Listing / Quote Price: {eco_price}
 
 Pickup Location Details:
@@ -828,21 +831,24 @@ async def create_listing(
     weight: float = Form(1.0),
     seller: str = Form("Local Seller"),
     notes: str = Form(""),
-    rate_per_kg: Optional[float] = Form(None),
+    market_price_override: Optional[float] = Form(None),
     custom_price: Optional[float] = Form(None),
     lat: float = Form(17.7231),
     lng: float = Form(83.3013),
 ):
     clean_weight = max(0.01, float(weight))
-    active_rate = float(rate_per_kg) if (rate_per_kg is not None and rate_per_kg > 0) else float(MARKET_RATES.get(material, 15))
-    market_price = max(1, round(clean_weight * active_rate))
+    default_rate = float(MARKET_RATES.get(material, 15))
+    if market_price_override is not None and market_price_override > 0:
+        market_price = max(1, round(float(market_price_override)))
+    else:
+        market_price = max(1, round(clean_weight * default_rate))
 
     if custom_price is not None and custom_price > 0:
         listing_price = max(1, round(float(custom_price)))
-        price_tag = f"Custom Seller Price (₹{listing_price})"
+        price_tag = f"Custom Seller Price ₹{listing_price}"
     else:
         listing_price = market_price
-        price_tag = f"Market Rate ₹{round(active_rate)}/kg"
+        price_tag = f"Market Price ₹{market_price}"
 
     final_notes = f"{price_tag} • {notes}".strip(" •")
     p = placeholder()

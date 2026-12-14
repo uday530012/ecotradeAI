@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>EcoTrade AI — Market-Rate & Custom Pricing Marketplace</title>
+  <title>EcoTrade AI — Editable Weight, Market-Rate & Custom Pricing</title>
   <style>
     :root {
       --green: #16a34a;
@@ -440,7 +440,7 @@
       gap: 8px;
     }
 
-    /* --- SCANNER & MARKET / CUSTOM PRICING CALCULATOR --- */
+    /* --- SCANNER & EDITABLE KG VALUATION CARD --- */
     .scanner-controls {
       display: flex;
       flex-wrap: wrap;
@@ -505,31 +505,74 @@
       margin-bottom: 12px;
     }
 
-    .calc-grid {
+    .price-row {
       display: grid;
-      grid-template-columns: 1fr 1fr 1fr;
-      gap: 8px;
-      margin: 10px 0;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 10px 0 8px;
     }
 
-    .calc-field label {
-      display: block;
-      font-size: 11px;
-      font-weight: 700;
-      color: var(--slate-700);
-      margin-bottom: 3px;
-    }
-
-    .calc-field input,
-    .calc-field select {
-      width: 100%;
-      padding: 8px 9px;
-      border-radius: 8px;
-      border: 1.5px solid #cbd5e1;
+    .price-box {
       background: #ffffff;
-      font-size: 13px;
+      border: 1px solid var(--slate-200);
+      border-radius: 10px;
+      padding: 10px;
+    }
+
+    .price-box small {
+      display: block;
+      color: var(--slate-500);
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .price-box strong {
+      font-size: 20px;
+      color: var(--slate-900);
+    }
+
+    /* Editable Total Weight Bar */
+    .weight-edit-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #ffffff;
+      border: 1.5px solid #86efac;
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 8px;
+    }
+
+    .weight-edit-bar label {
+      font-size: 12.5px;
       font-weight: 700;
       color: var(--slate-900);
+    }
+
+    .weight-input-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .kg-input-box {
+      width: 82px;
+      padding: 6px 8px;
+      border-radius: 8px;
+      border: 1.5px solid #22c55e;
+      background: #f0fdf4;
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--green-dark);
+      text-align: right;
+    }
+
+    .kg-input-box:focus {
+      outline: none;
+      background: #ffffff;
+      border-color: var(--blue-dark);
     }
 
     .price-mode-toggle {
@@ -543,10 +586,10 @@
     }
 
     .price-mode-btn {
-      padding: 8px 6px;
+      padding: 7px 6px;
       border: none;
       border-radius: 8px;
-      font-size: 12.5px;
+      font-size: 12px;
       font-weight: 700;
       cursor: pointer;
       background: transparent;
@@ -556,17 +599,6 @@
     .price-mode-btn.active {
       background: var(--green);
       color: #ffffff;
-    }
-
-    .price-summary-strip {
-      background: #ffffff;
-      border: 1.5px solid #86efac;
-      border-radius: 10px;
-      padding: 10px 12px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
     }
 
     .detected-list {
@@ -580,12 +612,31 @@
     .detected-list li {
       background: #ffffff;
       border: 1px solid var(--slate-200);
-      border-radius: 8px;
+      border-radius: 9px;
       padding: 7px 10px;
       font-size: 12.5px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+    }
+
+    .item-kg-input {
+      width: 68px;
+      padding: 4px 6px;
+      border-radius: 6px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      font-size: 12.5px;
+      font-weight: 700;
+      text-align: right;
+      color: var(--slate-900);
+    }
+
+    .item-kg-input:focus {
+      outline: none;
+      border-color: var(--green);
+      background: #ffffff;
     }
 
     /* --- PHONEPE QR BOX & PDF RECEIPT --- */
@@ -758,9 +809,6 @@
         padding: 16px 14px;
         border-radius: 16px;
       }
-      .calc-grid {
-        grid-template-columns: 1fr 1fr;
-      }
       .trial-btn-compact {
         padding: 7px 10px;
         font-size: 12px;
@@ -788,7 +836,7 @@
       </div>
 
       <div id="portalDescriptionBanner" class="portal-banner seller-theme">
-        🏪 <strong>Seller Portal:</strong> Scan waste, price by Market Rate or Custom Price, publish lots, and email quotes.
+        🏪 <strong>Seller Portal:</strong> Scan waste, edit kg weights or set Custom Price, publish lots, and email quotes.
       </div>
 
       <div id="authTabsRow" class="auth-tabs">
@@ -992,7 +1040,7 @@
       <button type="button" id="navTabImpact" class="main-tab" onclick="switchMainTab('impact', this)">🌱 CO₂ & Environmental Impact</button>
     </div>
 
-    <!-- TAB 1: AI VISION SCANNER & MARKET-RATE / CUSTOM VALUATION -->
+    <!-- TAB 1: AI VISION SCANNER & EDITABLE-KG VALUATION -->
     <section id="tab-scanner" class="grid-2">
       <div class="card">
         <h2>📷 Live Webcam & Multi-Item AI Waste Scanner</h2>
@@ -1009,7 +1057,7 @@
           <video id="webcamVideo" autoplay playsinline style="display: none;"></video>
           <canvas id="scanCanvas" style="display: none;"></canvas>
           <div id="previewPlaceholder" class="preview-placeholder">
-            Upload a recyclable waste photo or open your live camera to detect items, material rates, weight, and set Market or Custom pricing.
+            Upload a recyclable waste photo or open your live camera to detect items, edit kg weights, and calculate Market or Custom pricing.
           </div>
         </div>
 
@@ -1022,35 +1070,50 @@
       <div class="card">
         <h2 id="valuationCardHeading">📊 AI Valuation & Email Quote</h2>
 
-        <!-- DETERMINISTIC MARKET RATE & CUSTOM PRICE CALCULATOR -->
         <div id="scanResultPanel" class="result-banner">
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
             <strong id="resTitle" style="font-size: 15px;">Recyclable Waste Lot</strong>
             <span id="resGradeBadge" class="badge">Market Rate</span>
           </div>
-          <p id="resNotes" style="font-size: 12px; color: var(--slate-700); margin-top: 4px;">
-            Upload a photo to auto-detect material & weight, or adjust weight/rate below.
+          <p id="resNotes" style="font-size: 12px; color: var(--slate-700); margin-top: 5px;">
+            Upload a photo to detect items, or edit any kg weight below to update the Market Value automatically.
           </p>
 
-          <!-- Transparent Material + Rate + Weight Inputs -->
-          <div class="calc-grid">
-            <div class="calc-field">
-              <label for="materialSelect">Material</label>
-              <select id="materialSelect" onchange="onMaterialChanged()">
-                <option value="Plastic">Plastic</option>
-                <option value="Paper">Paper</option>
-                <option value="Metal">Metal</option>
-                <option value="Glass">Glass</option>
-                <option value="E-Waste">E-Waste</option>
+          <!-- Standard Market Value & EcoTrade Offer / Listing Price -->
+          <div class="price-row">
+            <div class="price-box">
+              <small>Standard Market Value</small>
+              <strong id="resMarketPrice">₹15</strong>
+            </div>
+            <div class="price-box" style="border-color: #86efac;">
+              <small id="offerBoxLabel">EcoTrade AI Offer (1.00 kg)</small>
+              <strong id="resEcoPrice" style="color: var(--green-dark);">₹15</strong>
+            </div>
+          </div>
+
+          <!-- Editable Total Weight (kg) & Material Selector -->
+          <div class="weight-edit-bar">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <label for="netWeightInput">Edit Total Weight:</label>
+              <select id="materialSelect" onchange="onMaterialChanged()" style="padding: 4px 6px; border-radius: 6px; border: 1px solid #cbd5e1; font-size: 12px; font-weight: 700;">
+                <option value="Plastic">Plastic (₹15/kg)</option>
+                <option value="Paper">Paper (₹12/kg)</option>
+                <option value="Metal">Metal (₹45/kg)</option>
+                <option value="Glass">Glass (₹5/kg)</option>
+                <option value="E-Waste">E-Waste (₹40/kg)</option>
               </select>
             </div>
-            <div class="calc-field">
-              <label for="marketRateInput">Market Rate (₹/kg)</label>
-              <input type="number" id="marketRateInput" min="1" step="1" value="15" oninput="recalculateMarketPrice()" />
-            </div>
-            <div class="calc-field">
-              <label for="netWeightInput">Weight (kg)</label>
-              <input type="number" id="netWeightInput" min="0.01" step="0.1" value="1.0" oninput="recalculateMarketPrice()" />
+            <div class="weight-input-wrap">
+              <input
+                type="number"
+                id="netWeightInput"
+                class="kg-input-box"
+                min="0.01"
+                step="0.05"
+                value="1.00"
+                oninput="onTotalWeightEdited(this.value)"
+              />
+              <span style="font-size: 12.5px; font-weight: 700; color: var(--slate-700);">kg</span>
             </div>
           </div>
 
@@ -1064,25 +1127,12 @@
             </button>
           </div>
 
-          <!-- Custom Price Input (Visible when Custom Price is selected) -->
+          <!-- Custom Price Input -->
           <div id="customPriceBox" style="display: none; margin-bottom: 8px;">
             <label for="customPriceInput" style="display: block; font-size: 12px; font-weight: 700; color: var(--green-dark); margin-bottom: 4px;">
               Enter Your Custom Selling Price (₹)
             </label>
-            <input type="number" id="customPriceInput" class="form-control" min="1" step="1" placeholder="e.g., 120" oninput="updateFinalPriceDisplay()" style="background: #ffffff; font-weight: 800;" />
-          </div>
-
-          <!-- Active Final Price Display -->
-          <div class="price-summary-strip">
-            <div>
-              <small id="priceFormulaLabel" style="display: block; font-size: 11.5px; color: var(--slate-500); font-weight: 600;">
-                1.0 kg × ₹15/kg (Market Rate)
-              </small>
-              <span id="priceModeBadge" style="font-size: 11px; font-weight: 700; color: var(--green-dark);">
-                Listed at Market Price
-              </span>
-            </div>
-            <strong id="finalListingPriceDisplay" style="font-size: 22px; color: var(--green-dark);">₹15</strong>
+            <input type="number" id="customPriceInput" class="form-control" min="1" step="1" placeholder="e.g., 120" oninput="refreshDisplayedPrices()" style="background: #ffffff; font-weight: 800;" />
           </div>
 
           <!-- BUYER-ONLY PAYMENT BUTTON (Hidden in Seller Account) -->
@@ -1092,8 +1142,12 @@
             </button>
           </div>
 
+          <!-- Detected Items in Frame (Each Item's kg is Editable) -->
           <div id="detectedItemsWrapper" style="display: none; margin-top: 8px;">
-            <strong style="font-size: 12.5px;">Detected Items in Frame:</strong>
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <strong style="font-size: 12.5px;">Detected Items in Frame (Edit kg):</strong>
+              <span style="font-size: 11px; color: var(--slate-500); font-weight: 600;">Updates price live</span>
+            </div>
             <ul id="resItemsList" class="detected-list"></ul>
           </div>
         </div>
@@ -1184,7 +1238,7 @@
   </main>
 
   <script>
-    // --- DEFAULT MARKET RATES (₹/kg) ---
+    // --- STANDARD SCRAP MARKET RATES (₹/kg) ---
     let marketRatesMap = {
       Plastic: 15,
       Paper: 12,
@@ -1196,6 +1250,7 @@
     // --- GLOBAL STATE ---
     let selectedPortal = "seller";
     let priceMode = "market"; // 'market' or 'custom'
+    let detectedItemsState = [];
     let currentUser = null;
     let trialTimerInterval = null;
     let paymentTimerInterval = null;
@@ -1225,7 +1280,7 @@
       selectPortalType("seller");
       loadMarketRates();
       loadCommunityConfig();
-      recalculateMarketPrice();
+      refreshDisplayedPrices();
 
       const savedUser = localStorage.getItem("ecotrade_user");
       if (savedUser) {
@@ -1244,7 +1299,7 @@
         const data = await res.json();
         if (data && data.rates) {
           marketRatesMap = data.rates;
-          onMaterialChanged();
+          refreshDisplayedPrices();
         }
       } catch (e) {}
     }
@@ -1259,18 +1314,25 @@
       } catch (e) {}
     }
 
-    // --- MARKET RATE & CUSTOM PRICE CALCULATOR ---
-    function onMaterialChanged() {
-      const mat = document.getElementById("materialSelect").value;
-      const defaultRate = marketRatesMap[mat] || 15;
-      document.getElementById("marketRateInput").value = defaultRate;
-      recalculateMarketPrice();
+    // --- LIVE EDITABLE WEIGHT (KG) & MARKET RATE PRICING ENGINE ---
+    function getCurrentTotalWeight() {
+      const val = parseFloat(document.getElementById("netWeightInput").value);
+      return isNaN(val) || val < 0 ? 0 : val;
     }
 
-    function getCalculatedMarketPrice() {
-      const rate = Math.max(1, parseFloat(document.getElementById("marketRateInput").value) || 0);
-      const weight = Math.max(0.01, parseFloat(document.getElementById("netWeightInput").value) || 0);
-      return Math.max(1, Math.round(rate * weight));
+    function getComputedMarketTotal() {
+      if (detectedItemsState.length > 0) {
+        const exactSum = detectedItemsState.reduce((acc, item) => {
+          const w = Math.max(0, Number(item.estimated_weight_kg) || 0);
+          const rate = marketRatesMap[item.material_type] || 15;
+          return acc + w * rate;
+        }, 0);
+        return Math.max(1, Math.round(exactSum));
+      }
+      const mat = document.getElementById("materialSelect").value;
+      const rate = marketRatesMap[mat] || 15;
+      const w = Math.max(0.01, getCurrentTotalWeight());
+      return Math.max(1, Math.round(w * rate));
     }
 
     function getActiveFinalPrice() {
@@ -1280,7 +1342,111 @@
           return Math.round(customVal);
         }
       }
-      return getCalculatedMarketPrice();
+      return getComputedMarketTotal();
+    }
+
+    function refreshDisplayedPrices() {
+      const weight = getCurrentTotalWeight();
+      const marketTotal = getComputedMarketTotal();
+      const activePrice = getActiveFinalPrice();
+
+      document.getElementById("resMarketPrice").textContent = `₹${marketTotal}`;
+      document.getElementById("resEcoPrice").textContent = `₹${activePrice}`;
+
+      if (priceMode === "custom") {
+        document.getElementById("offerBoxLabel").textContent = `Custom Seller Price (${weight.toFixed(2)} kg)`;
+      } else {
+        document.getElementById("offerBoxLabel").textContent = `EcoTrade AI Offer (${weight.toFixed(2)} kg)`;
+      }
+    }
+
+    function onMaterialChanged() {
+      const mat = document.getElementById("materialSelect").value;
+      if (detectedItemsState.length === 1) {
+        detectedItemsState[0].material_type = mat;
+        renderDetectedItemsList();
+      }
+      refreshDisplayedPrices();
+    }
+
+    // Triggered when the user edits an individual item's kg in "Detected Items in Frame"
+    function onItemWeightEdited(index, rawValue) {
+      const parsed = parseFloat(rawValue);
+      const newW = isNaN(parsed) || parsed < 0 ? 0 : parsed;
+      detectedItemsState[index].estimated_weight_kg = newW;
+
+      const sumWeight = detectedItemsState.reduce((s, it) => s + (Number(it.estimated_weight_kg) || 0), 0);
+      document.getElementById("netWeightInput").value = sumWeight.toFixed(2);
+
+      // Update per-item ₹ tag next to the input
+      const itemRate = marketRatesMap[detectedItemsState[index].material_type] || 15;
+      const itemPriceEl = document.getElementById(`itemMarketTag-${index}`);
+      if (itemPriceEl) {
+        itemPriceEl.textContent = `= ₹${Math.round(newW * itemRate)}`;
+      }
+
+      if (currentScanFile) {
+        drawImageOnCanvas(currentScanFile, detectedItemsState);
+      }
+      refreshDisplayedPrices();
+    }
+
+    // Triggered when the user edits the "Edit Total Weight (kg)" box directly
+    function onTotalWeightEdited(rawValue) {
+      const parsed = parseFloat(rawValue);
+      const newTotal = isNaN(parsed) || parsed < 0 ? 0 : parsed;
+
+      if (detectedItemsState.length > 0) {
+        const oldSum = detectedItemsState.reduce((s, it) => s + (Number(it.estimated_weight_kg) || 0), 0);
+        if (oldSum > 0) {
+          const ratio = newTotal / oldSum;
+          detectedItemsState.forEach((it) => {
+            it.estimated_weight_kg = Number((it.estimated_weight_kg * ratio).toFixed(2));
+          });
+        } else {
+          const share = Number((newTotal / detectedItemsState.length).toFixed(2));
+          detectedItemsState.forEach((it) => {
+            it.estimated_weight_kg = share;
+          });
+        }
+        renderDetectedItemsList();
+        if (currentScanFile) {
+          drawImageOnCanvas(currentScanFile, detectedItemsState);
+        }
+      }
+
+      refreshDisplayedPrices();
+    }
+
+    function renderDetectedItemsList() {
+      const listEl = document.getElementById("resItemsList");
+      listEl.innerHTML = "";
+      detectedItemsState.forEach((it, idx) => {
+        const rate = marketRatesMap[it.material_type] || 15;
+        const itemPrice = Math.round((Number(it.estimated_weight_kg) || 0) * rate);
+        const li = document.createElement("li");
+        li.innerHTML = `
+          <div style="flex: 1; min-width: 0;">
+            <strong>${it.label}</strong>
+            <span style="color: var(--slate-500);"> (${it.material_type} • ₹${rate}/kg)</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 5px; flex-shrink: 0;">
+            <input
+              type="number"
+              class="item-kg-input"
+              step="0.01"
+              min="0"
+              value="${it.estimated_weight_kg}"
+              oninput="onItemWeightEdited(${idx}, this.value)"
+            />
+            <span style="font-weight: 700;">kg</span>
+            <span id="itemMarketTag-${idx}" style="font-size: 11.5px; font-weight: 700; color: var(--green-dark); min-width: 44px; text-align: right;">= ₹${itemPrice}</span>
+          </div>
+        `;
+        listEl.appendChild(li);
+      });
+      document.getElementById("detectedItemsWrapper").style.display =
+        detectedItemsState.length > 0 ? "block" : "none";
     }
 
     function setPriceMode(mode) {
@@ -1293,39 +1459,15 @@
         customBtn.classList.add("active");
         marketBtn.classList.remove("active");
         customBox.style.display = "block";
-        const currentCustom = document.getElementById("customPriceInput").value;
-        if (!currentCustom) {
-          document.getElementById("customPriceInput").value = getCalculatedMarketPrice();
+        if (!document.getElementById("customPriceInput").value) {
+          document.getElementById("customPriceInput").value = getComputedMarketTotal();
         }
       } else {
         marketBtn.classList.add("active");
         customBtn.classList.remove("active");
         customBox.style.display = "none";
       }
-      updateFinalPriceDisplay();
-    }
-
-    function recalculateMarketPrice() {
-      updateFinalPriceDisplay();
-    }
-
-    function updateFinalPriceDisplay() {
-      const rate = Math.max(1, parseFloat(document.getElementById("marketRateInput").value) || 0);
-      const weight = Math.max(0.01, parseFloat(document.getElementById("netWeightInput").value) || 0);
-      const marketTotal = getCalculatedMarketPrice();
-      const finalPrice = getActiveFinalPrice();
-
-      const formulaEl = document.getElementById("priceFormulaLabel");
-      const badgeEl = document.getElementById("priceModeBadge");
-      const finalEl = document.getElementById("finalListingPriceDisplay");
-
-      formulaEl.textContent = `${weight} kg × ₹${rate}/kg = ₹${marketTotal} Market Value`;
-      if (priceMode === "custom") {
-        badgeEl.textContent = `✏️ Custom Seller Price (Market: ₹${marketTotal})`;
-      } else {
-        badgeEl.textContent = "📊 Listed at Official Market Rate";
-      }
-      finalEl.textContent = `₹${finalPrice}`;
+      refreshDisplayedPrices();
     }
 
     // --- PORTAL SELECTOR (SELLER vs BUYER) ---
@@ -1345,7 +1487,7 @@
         sellerBtn.className = "portal-btn active-seller";
         buyerBtn.className = "portal-btn";
         banner.className = "portal-banner seller-theme";
-        banner.innerHTML = "🏪 <strong>Seller Portal:</strong> Scan waste, price by Market Rate or Custom Price, publish lots, and email quotes.";
+        banner.innerHTML = "🏪 <strong>Seller Portal:</strong> Scan waste, edit kg weights or set Custom Price, publish lots, and email quotes.";
         loginTabBtn.textContent = "Seller Log In";
         signupTabBtn.textContent = "Create Seller Account";
         loginSubmitBtn.textContent = "🔒 Log In as Seller";
@@ -1685,7 +1827,7 @@
       if (acctType === "seller") {
         document.getElementById("buyerTabsNav").style.display = "none";
         document.getElementById("buyerScannerPayWrapper").style.display = "none";
-        document.getElementById("valuationCardHeading").textContent = "📊 Market Rate / Custom Price & Email Quote";
+        document.getElementById("valuationCardHeading").textContent = "📊 AI Valuation & Email Quote";
         document.getElementById("tab-scanner").style.display = "grid";
         document.getElementById("tab-marketplace").style.display = "none";
         document.getElementById("tab-impact").style.display = "none";
@@ -1789,7 +1931,7 @@
 
     function openScannerPaymentModal() {
       const mat = document.getElementById("materialSelect").value;
-      const weight = Math.max(0.01, parseFloat(document.getElementById("netWeightInput").value) || 1.0);
+      const weight = Math.max(0.01, getCurrentTotalWeight());
       const activePrice = getActiveFinalPrice();
       const title = latestAnalysis ? latestAnalysis.bundle_title : `${mat} Recyclable Lot`;
 
@@ -1823,7 +1965,7 @@
       }
       const selectedItems = allListings.filter(item => pickupCart.has(item.id));
       const totalAmount = selectedItems.reduce((sum, it) => sum + Number(it.eco_price || 0), 0);
-      const totalWeight = selectedItems.reduce((sum, it) => sum + Number(it.weight || 0), 0).toFixed(1);
+      const totalWeight = selectedItems.reduce((sum, it) => sum + Number(it.weight || 0), 0).toFixed(2);
       const title = selectedItems.length === 1
         ? selectedItems[0].title
         : `${selectedItems.length} Recyclable Lots Bundle`;
@@ -2157,33 +2299,23 @@
         if (!res.ok) throw new Error(data.detail || "AI Vision analysis failed.");
 
         latestAnalysis = data;
-        drawImageOnCanvas(currentScanFile, data.detected_items || []);
+        detectedItemsState = (data.detected_items || []).map(it => ({ ...it }));
+        drawImageOnCanvas(currentScanFile, detectedItemsState);
 
         document.getElementById("resTitle").textContent = data.bundle_title;
         document.getElementById("resGradeBadge").textContent = data.quality_grade;
         document.getElementById("resNotes").textContent = data.recyclability_notes;
-
-        // Populate exact AI-detected material, official market rate, and weight
         document.getElementById("materialSelect").value = data.primary_material;
-        document.getElementById("marketRateInput").value = data.rate_per_kg;
-        document.getElementById("netWeightInput").value = data.total_weight_kg;
-        setPriceMode("market");
+        document.getElementById("netWeightInput").value = Number(data.total_weight_kg).toFixed(2);
 
-        const listEl = document.getElementById("resItemsList");
-        listEl.innerHTML = "";
-        (data.detected_items || []).forEach(it => {
-          const li = document.createElement("li");
-          li.innerHTML = `<span><strong>${it.label}</strong> (${it.material_type})</span><span>${it.estimated_weight_kg} kg</span>`;
-          listEl.appendChild(li);
-        });
-        document.getElementById("detectedItemsWrapper").style.display =
-          (data.detected_items && data.detected_items.length > 0) ? "block" : "none";
+        renderDetectedItemsList();
+        setPriceMode("market");
 
         document.getElementById("buyerScannerPayWrapper").style.display =
           currentUser && currentUser.account_type === "buyer" ? "block" : "none";
 
         statusEl.className = "status-msg status-success";
-        statusEl.textContent = `✅ AI detected ${data.primary_material} (${data.total_weight_kg} kg @ ₹${data.rate_per_kg}/kg)!`;
+        statusEl.textContent = "✅ AI detection complete! Edit any kg weight above to update Market Value.";
       } catch (err) {
         statusEl.className = "status-msg status-error";
         statusEl.textContent = "⚠️ " + err.message;
@@ -2214,10 +2346,10 @@
 
     async function publishListing() {
       const material = document.getElementById("materialSelect").value;
-      const weight = Math.max(0.01, parseFloat(document.getElementById("netWeightInput").value) || 1.0);
-      const ratePerKg = Math.max(1, parseFloat(document.getElementById("marketRateInput").value) || 15);
+      const weight = Math.max(0.01, getCurrentTotalWeight());
+      const marketTotal = getComputedMarketTotal();
       const activePrice = getActiveFinalPrice();
-      const title = latestAnalysis ? latestAnalysis.bundle_title : `${material} Recyclable Lot (${weight} kg)`;
+      const title = latestAnalysis ? latestAnalysis.bundle_title : `${material} Recyclable Lot (${weight.toFixed(2)} kg)`;
       const notes = latestAnalysis ? `${latestAnalysis.quality_grade} • ${latestAnalysis.recyclability_notes}` : "Sorted clean lot";
       const seller = document.getElementById("sellerLocationInput").value.trim() || "Local Seller";
 
@@ -2227,7 +2359,7 @@
       fd.append("weight", weight);
       fd.append("seller", seller);
       fd.append("notes", notes);
-      fd.append("rate_per_kg", ratePerKg);
+      fd.append("market_price_override", marketTotal);
       if (priceMode === "custom") {
         fd.append("custom_price", activePrice);
       }
@@ -2236,7 +2368,7 @@
 
       const res = await fetch("/api/listings", { method: "POST", body: fd });
       if (res.ok) {
-        alert(`✅ Waste lot published to Marketplace at ₹${activePrice} (${priceMode === "custom" ? "Custom Price" : "Market Rate"})!`);
+        alert(`✅ Waste lot (${weight.toFixed(2)} kg) published to Marketplace at ₹${activePrice}!`);
         if (currentUser && currentUser.account_type === "buyer") {
           loadListings();
         }
@@ -2255,14 +2387,13 @@
       }
 
       const material = document.getElementById("materialSelect").value;
-      const weight = Math.max(0.01, parseFloat(document.getElementById("netWeightInput").value) || 1.0);
-      const ratePerKg = Math.max(1, parseFloat(document.getElementById("marketRateInput").value) || 15);
-      const marketTotal = getCalculatedMarketPrice();
+      const weight = Math.max(0.01, getCurrentTotalWeight());
+      const marketTotal = getComputedMarketTotal();
       const activePrice = getActiveFinalPrice();
-      const title = latestAnalysis ? latestAnalysis.bundle_title : `${material} Recyclable Lot (${weight} kg)`;
+      const title = latestAnalysis ? latestAnalysis.bundle_title : `${material} Recyclable Lot (${weight.toFixed(2)} kg)`;
       const basisNote = priceMode === "custom"
-        ? `Custom Seller Price ₹${activePrice} (Market Rate: ₹${ratePerKg}/kg)`
-        : `Official Market Rate ₹${ratePerKg}/kg`;
+        ? `Custom Seller Price ₹${activePrice} (Market Value: ₹${marketTotal})`
+        : `Official Market Value (₹${marketTotal} for ${weight.toFixed(2)} kg)`;
 
       btn.disabled = true;
       btn.textContent = "Sending Quote Email...";
@@ -2289,7 +2420,7 @@
         if (!res.ok) throw new Error(data.detail || "Failed to send email.");
 
         statusEl.className = "status-msg status-success";
-        statusEl.textContent = `✅ Quote email (₹${activePrice})${data.attached_photo ? " with photo" : ""} sent to ${recipient}!`;
+        statusEl.textContent = `✅ Quote email (${weight.toFixed(2)} kg • ₹${activePrice})${data.attached_photo ? " with photo" : ""} sent to ${recipient}!`;
       } catch (err) {
         statusEl.className = "status-msg status-error";
         statusEl.textContent = "⚠️ " + err.message;
