@@ -28,7 +28,7 @@ except ImportError:
 
 load_dotenv()
 
-app = FastAPI(title="EcoTrade AI — Separate Seller & Buyer Portals, Vision, OTP & PDF Receipts")
+app = FastAPI(title="EcoTrade AI — Market-Rate & Custom Pricing, Separate Portals & Neon Postgres")
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
@@ -43,12 +43,13 @@ DISPOSABLE_DOMAINS = {
     "yopmail.com", "throwawaymail.com", "trashmail.com", "fakeinbox.com"
 }
 
+# Standard Indian scrap market rates (₹ per kg)
 MARKET_RATES = {
-    "Plastic": 30,
-    "Paper": 18,
-    "Metal": 90,
-    "Glass": 12,
-    "E-Waste": 150,
+    "Plastic": 15,
+    "Paper": 12,
+    "Metal": 45,
+    "Glass": 5,
+    "E-Waste": 40,
 }
 
 CO2_SAVINGS_PER_KG = {
@@ -59,16 +60,10 @@ CO2_SAVINGS_PER_KG = {
     "E-Waste": 4.5,
 }
 
-GRADE_MULTIPLIERS = {
-    "Grade A (Clean & Dry)": 0.55,
-    "Grade B (Minor Labels/Dust)": 0.50,
-    "Grade C (Wet/Contaminated)": 0.35,
-}
-
 class DetectedWasteItem(BaseModel):
     label: str = Field(description="Specific item label, e.g., 'Crushed PET Bottle' or 'Cardboard Box'")
     material_type: Literal["Plastic", "Paper", "Metal", "Glass", "E-Waste"]
-    estimated_weight_kg: float = Field(description="Estimated weight in kg for this detected object/cluster")
+    estimated_weight_kg: float = Field(description="Realistic estimated weight in kg for this detected object/cluster")
     box_2d: List[int] = Field(description="2D bounding box [ymin, xmin, ymax, xmax] normalized to 0-1000")
 
 class AdvancedWasteAnalysis(BaseModel):
@@ -297,9 +292,9 @@ def init_db():
     cursor.execute("SELECT COUNT(*) AS cnt FROM listings")
     if cursor.fetchone()["cnt"] == 0:
         seed_data = [
-            ("Sorted PET Bottles Lot (Grade A)", "Plastic", 10.0, "GreenHome Society, MVP Colony", "Grade A (Clean & Dry) • 100% sorted PET", 300, 165, 17.7447, 83.3311),
-            ("Corrugated Cardboard Boxes (Grade A)", "Paper", 25.0, "Metro Stationery, Gajuwaka", "Grade A (Clean & Dry) • Flattened dry cartons", 450, 248, 17.6868, 83.2185),
-            ("Aluminum Cans & Scrap (Grade B)", "Metal", 8.0, "Ravi Workshop, Madhapur", "Grade B (Minor Labels/Dust) • High-grade aluminum", 720, 360, 17.4483, 78.3915),
+            ("Sorted PET Bottles Lot (Grade A)", "Plastic", 10.0, "GreenHome Society, MVP Colony", "Market Rate ₹15/kg • Clean sorted PET bottles", 150, 150, 17.7447, 83.3311),
+            ("Corrugated Cardboard Boxes (Grade A)", "Paper", 25.0, "Metro Stationery, Gajuwaka", "Market Rate ₹12/kg • Flattened dry cartons", 300, 300, 17.6868, 83.2185),
+            ("Mixed Metal & Aluminum Scrap (Grade B)", "Metal", 8.0, "Ravi Workshop, Madhapur", "Market Rate ₹45/kg • Clean metal scrap", 360, 360, 17.4483, 78.3915),
         ]
         cursor.executemany(
             f"""INSERT INTO listings 
@@ -312,7 +307,7 @@ def init_db():
     if cursor.fetchone()["cnt"] == 0:
         seed_orders = [
             ("Community PET Bottle Drive", "Plastic", 42.0, round(42.0 * 1.5, 2), 630),
-            ("Office Archive Cardboard Lot", "Paper", 65.0, round(65.0 * 1.1, 2), 585),
+            ("Office Archive Cardboard Lot", "Paper", 65.0, round(65.0 * 1.1, 2), 780),
             ("Workshop Aluminum Scrap", "Metal", 18.0, round(18.0 * 9.0, 2), 810),
         ]
         cursor.executemany(
@@ -552,7 +547,7 @@ async def confirm_upi_payment(
     title: str = Form("Recyclable Waste Lot"),
     material: str = Form("Plastic"),
     weight: float = Form(1.0),
-    amount: int = Form(...),
+    amount: float = Form(...),
     utr_number: str = Form(""),
     elapsed_seconds: int = Form(0),
     listing_ids_json: str = Form("[]"),
@@ -566,8 +561,7 @@ async def confirm_upi_payment(
         )
 
     clean_email = validate_real_email(recipient_email)
-    if amount <= 0:
-        raise HTTPException(status_code=400, detail="Payment amount must be greater than ₹0.")
+    final_amount = max(1, round(amount))
 
     final_receipt_no = receipt_no.strip() or f"RCT-{time.strftime('%Y%m%d')}-{secrets.randbelow(9000) + 1000}"
     final_txn_ref = utr_number.strip() or f"UPI-{time.strftime('%Y%m%d')}-{secrets.randbelow(900000) + 100000}"
@@ -582,7 +576,7 @@ async def confirm_upi_payment(
             f"""INSERT INTO payments 
                (receipt_no, payer_email, payer_name, seller, title, material, weight, amount, utr_number, payment_method)
                VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}) RETURNING id""",
-            (final_receipt_no, clean_email, payer_name.strip(), seller.strip(), title.strip(), material, weight, amount, final_txn_ref, "PhonePe UPI QR"),
+            (final_receipt_no, clean_email, payer_name.strip(), seller.strip(), title.strip(), material, weight, final_amount, final_txn_ref, "PhonePe UPI QR"),
         )
         payment_id = cursor.fetchone()["id"]
     else:
@@ -590,11 +584,10 @@ async def confirm_upi_payment(
             f"""INSERT INTO payments 
                (receipt_no, payer_email, payer_name, seller, title, material, weight, amount, utr_number, payment_method)
                VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})""",
-            (final_receipt_no, clean_email, payer_name.strip(), seller.strip(), title.strip(), material, weight, amount, final_txn_ref, "PhonePe UPI QR"),
+            (final_receipt_no, clean_email, payer_name.strip(), seller.strip(), title.strip(), material, weight, final_amount, final_txn_ref, "PhonePe UPI QR"),
         )
         payment_id = cursor.lastrowid
 
-    # If buyer paid for marketplace listing(s), move them to completed_orders & update CO2 impact
     try:
         paid_ids = json.loads(listing_ids_json)
     except Exception:
@@ -616,7 +609,7 @@ async def confirm_upi_payment(
     conn.commit()
     conn.close()
 
-    subject = f"🧾 PDF Payment Receipt ({final_receipt_no}) — ₹{amount} Paid to EcoTrade AI"
+    subject = f"🧾 PDF Payment Receipt ({final_receipt_no}) — ₹{final_amount} Paid to EcoTrade AI"
     body = f"""Hello {payer_name},
 
 Your PhonePe / UPI payment for EcoTrade AI has been successfully completed. Your official PDF payment receipt is attached to this email.
@@ -624,7 +617,7 @@ Your PhonePe / UPI payment for EcoTrade AI has been successfully completed. Your
 Receipt Summary:
 - Receipt Number: {final_receipt_no}
 - Payment Status: PAYMENT SUCCESSFULLY COMPLETED
-- Amount Paid: ₹{amount}
+- Amount Paid: ₹{final_amount}
 - Payment Mode: PhonePe / UPI QR
 - Transaction Ref: {final_txn_ref}
 - Payment Date & Time: {final_paid_at}
@@ -662,12 +655,16 @@ Thank you for recycling and reducing CO2 emissions with EcoTrade AI!
         "payment_id": payment_id,
         "receipt_no": final_receipt_no,
         "txn_ref": final_txn_ref,
-        "amount": amount,
+        "amount": final_amount,
         "recipient": clean_email,
         "paid_at": final_paid_at,
     }
 
-# --- CORE AI VISION, EMAIL, LISTINGS & IMPACT ENDPOINTS ---
+# --- MARKET RATES, AI VISION, EMAIL & LISTINGS ENDPOINTS ---
+@app.get("/api/market-rates")
+def get_market_rates():
+    return {"rates": MARKET_RATES}
+
 @app.post("/api/analyze-waste")
 async def analyze_waste(image: UploadFile = File(...)):
     if not os.getenv("GEMINI_API_KEY"):
@@ -680,7 +677,7 @@ async def analyze_waste(image: UploadFile = File(...)):
         "Perform real-time recyclable waste object detection and quality grading on this image. "
         "Detect each prominent recyclable object or distinct pile (up to 10 items) and return its "
         "2D bounding box [ymin, xmin, ymax, xmax] normalized to 0-1000, material category "
-        "(Plastic, Paper, Metal, Glass, or E-Waste), and estimated weight in kg. "
+        "(Plastic, Paper, Metal, Glass, or E-Waste), and realistic estimated weight in kg. "
         "Also assign an overall cleanliness/contamination grade and a short sorting tip."
     )
 
@@ -694,37 +691,33 @@ async def analyze_waste(image: UploadFile = File(...)):
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
                 response_schema=AdvancedWasteAnalysis,
-                temperature=0.2,
+                temperature=0.1,
             ),
         )
         analysis = AdvancedWasteAnalysis.model_validate_json(response.text)
 
         total_weight = 0.0
-        total_market_price = 0.0
-
         for item in analysis.detected_items:
-            w = max(0.2, item.estimated_weight_kg)
-            total_weight += w
-            rate = MARKET_RATES.get(item.material_type, 25)
-            total_market_price += rate * w
+            total_weight += max(0.01, float(item.estimated_weight_kg))
 
-        if total_weight == 0:
+        if total_weight <= 0:
             total_weight = 1.0
-            total_market_price = MARKET_RATES.get(analysis.primary_material, 25)
 
-        multiplier = GRADE_MULTIPLIERS.get(analysis.quality_grade, 0.50)
-        market_price = max(10, round(total_market_price))
-        eco_price = max(5, round(market_price * multiplier))
+        total_weight = round(total_weight, 2)
+        rate_per_kg = MARKET_RATES.get(analysis.primary_material, 15)
+        exact_market_price = round(total_weight * rate_per_kg, 2)
+        rounded_market_price = max(1, round(exact_market_price))
 
         return {
             "primary_material": analysis.primary_material,
-            "bundle_title": analysis.bundle_title or f"Mixed {analysis.primary_material} Recyclable Lot",
+            "bundle_title": analysis.bundle_title or f"{analysis.primary_material} Recyclable Lot",
             "quality_grade": analysis.quality_grade,
-            "discount_percent": round((1 - multiplier) * 100),
             "recyclability_notes": analysis.recyclability_notes,
-            "total_weight_kg": round(total_weight, 2),
-            "market_price": market_price,
-            "eco_price": eco_price,
+            "total_weight_kg": total_weight,
+            "rate_per_kg": rate_per_kg,
+            "exact_market_price": exact_market_price,
+            "market_price": rounded_market_price,
+            "eco_price": rounded_market_price,
             "detected_items": [item.model_dump() for item in analysis.detected_items],
         }
     except Exception as e:
@@ -750,17 +743,17 @@ async def send_customer_email(
 
     body = f"""Hello,
 
-Here are your AI-verified recyclable waste details from EcoTrade AI (scanned photo attached):
+Here are your recyclable waste quote details from EcoTrade AI (scanned photo attached):
 
 - Listing / Bundle Title: {title}
 - Primary Material: {material}
-- Estimated Total Weight: {weight} kg
+- Net Weight: {weight} kg
 - Estimated CO2 Emissions Prevented: {co2_prevented} kg CO2e
-- AI Cleanliness & Sorting Note: {notes or "Standard recyclable condition"}
+- Notes / Pricing Basis: {notes or "Standard market rate"}
 
 Pricing Breakdown:
-- Standard Market Value: {market_price}
-- EcoTrade AI Offer Price: {eco_price}
+- Market Rate Value: {market_price}
+- Listing / Quote Price: {eco_price}
 
 Pickup Location Details:
 - Seller / Location: {seller}
@@ -833,14 +826,25 @@ async def create_listing(
     title: str = Form("Recyclable Waste Lot"),
     material: str = Form("Plastic"),
     weight: float = Form(1.0),
-    seller: str = Form("Local Household"),
+    seller: str = Form("Local Seller"),
     notes: str = Form(""),
+    rate_per_kg: Optional[float] = Form(None),
+    custom_price: Optional[float] = Form(None),
     lat: float = Form(17.7231),
     lng: float = Form(83.3013),
 ):
-    rate = MARKET_RATES.get(material, 25)
-    market_price = max(10, round(rate * weight))
-    eco_price = max(5, round(market_price * 0.5))
+    clean_weight = max(0.01, float(weight))
+    active_rate = float(rate_per_kg) if (rate_per_kg is not None and rate_per_kg > 0) else float(MARKET_RATES.get(material, 15))
+    market_price = max(1, round(clean_weight * active_rate))
+
+    if custom_price is not None and custom_price > 0:
+        listing_price = max(1, round(float(custom_price)))
+        price_tag = f"Custom Seller Price (₹{listing_price})"
+    else:
+        listing_price = market_price
+        price_tag = f"Market Rate ₹{round(active_rate)}/kg"
+
+    final_notes = f"{price_tag} • {notes}".strip(" •")
     p = placeholder()
 
     conn = get_db()
@@ -850,7 +854,7 @@ async def create_listing(
             f"""INSERT INTO listings 
                (title, material, weight, seller, notes, market_price, eco_price, lat, lng) 
                VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}) RETURNING id""",
-            (title, material, weight, seller, notes, market_price, eco_price, lat, lng),
+            (title, material, clean_weight, seller, final_notes, market_price, listing_price, lat, lng),
         )
         new_id = cursor.fetchone()["id"]
     else:
@@ -858,12 +862,17 @@ async def create_listing(
             f"""INSERT INTO listings 
                (title, material, weight, seller, notes, market_price, eco_price, lat, lng) 
                VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})""",
-            (title, material, weight, seller, notes, market_price, eco_price, lat, lng),
+            (title, material, clean_weight, seller, final_notes, market_price, listing_price, lat, lng),
         )
         new_id = cursor.lastrowid
     conn.commit()
     conn.close()
-    return {"id": new_id, "message": "Listing saved"}
+    return {
+        "id": new_id,
+        "market_price": market_price,
+        "listing_price": listing_price,
+        "message": "Listing saved",
+    }
 
 @app.get("/api/listings")
 def get_listings():
