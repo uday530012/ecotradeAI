@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
-  <title>EcoTrade AI — Editable Weight, Market-Rate & Custom Pricing</title>
+  <title>EcoTrade AI — Editable Weight, Market Pricing & Razorpay Checkout</title>
+  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   <style>
     :root {
       --green: #16a34a;
@@ -11,8 +12,8 @@
       --green-light: #dcfce7;
       --blue: #0ea5e9;
       --blue-dark: #0284c7;
-      --purple: #5f259f;
-      --purple-dark: #4a1c7c;
+      --indigo: #2563eb;
+      --indigo-dark: #1d4ed8;
       --slate-900: #0f172a;
       --slate-700: #334155;
       --slate-500: #64748b;
@@ -76,13 +77,8 @@
       letter-spacing: -0.5px;
     }
 
-    .auth-brand .eco-text {
-      color: var(--green);
-    }
-
-    .auth-brand .ai-text {
-      color: var(--blue);
-    }
+    .auth-brand .eco-text { color: var(--green); }
+    .auth-brand .ai-text { color: var(--blue); }
 
     .auth-brand p {
       font-size: 13px;
@@ -112,15 +108,8 @@
       color: var(--slate-700);
     }
 
-    .portal-btn.active-seller {
-      background: var(--green);
-      color: #ffffff;
-    }
-
-    .portal-btn.active-buyer {
-      background: var(--purple);
-      color: #ffffff;
-    }
+    .portal-btn.active-seller { background: var(--green); color: #ffffff; }
+    .portal-btn.active-buyer { background: var(--indigo); color: #ffffff; }
 
     .portal-banner {
       font-size: 12px;
@@ -138,9 +127,9 @@
     }
 
     .portal-banner.buyer-theme {
-      background: #faf5ff;
-      color: #5f259f;
-      border: 1px solid #e9d5ff;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
     }
 
     .auth-tabs {
@@ -167,9 +156,7 @@
       border-color: var(--slate-900);
     }
 
-    .form-group {
-      margin-bottom: 11px;
-    }
+    .form-group { margin-bottom: 11px; }
 
     .form-group label {
       display: block;
@@ -224,19 +211,13 @@
       cursor: pointer;
     }
 
-    .btn-primary:hover {
-      background: var(--green-dark);
-    }
+    .btn-primary:hover { background: var(--green-dark); }
+    .btn-primary:disabled { opacity: 0.65; cursor: not-allowed; }
 
-    .btn-primary:disabled {
-      opacity: 0.65;
-      cursor: not-allowed;
-    }
-
-    .btn-phonepe {
+    .btn-rzp {
       width: 100%;
       padding: 11px 14px;
-      background: var(--purple);
+      background: var(--indigo);
       color: #ffffff;
       border: none;
       border-radius: 10px;
@@ -249,14 +230,8 @@
       gap: 7px;
     }
 
-    .btn-phonepe:hover {
-      background: var(--purple-dark);
-    }
-
-    .btn-phonepe:disabled {
-      opacity: 0.65;
-      cursor: not-allowed;
-    }
+    .btn-rzp:hover { background: var(--indigo-dark); }
+    .btn-rzp:disabled { opacity: 0.65; cursor: not-allowed; }
 
     .auth-divider {
       display: flex;
@@ -275,9 +250,7 @@
       border-bottom: 1px solid var(--slate-200);
     }
 
-    .auth-divider span {
-      padding: 0 10px;
-    }
+    .auth-divider span { padding: 0 10px; }
 
     .trial-btn-compact {
       width: 100%;
@@ -299,13 +272,8 @@
       line-height: 1.4;
     }
 
-    .status-error {
-      color: var(--red);
-    }
-
-    .status-success {
-      color: var(--green);
-    }
+    .status-error { color: var(--red); }
+    .status-success { color: var(--green); }
 
     /* --- MAIN APP NAVBAR --- */
     .navbar {
@@ -322,20 +290,8 @@
       z-index: 100;
     }
 
-    .nav-brand {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 20px;
-      font-weight: 800;
-    }
-
-    .nav-actions {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 8px;
-    }
+    .nav-brand { display: flex; align-items: center; gap: 8px; font-size: 20px; font-weight: 800; }
+    .nav-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
     .user-pill {
       background: var(--green-light);
@@ -347,8 +303,8 @@
     }
 
     .buyer-pill {
-      background: #f3e8ff;
-      color: var(--purple);
+      background: #dbeafe;
+      color: var(--indigo-dark);
       padding: 6px 12px;
       border-radius: 999px;
       font-size: 12.5px;
@@ -379,18 +335,10 @@
       gap: 5px;
     }
 
-    .btn-whatsapp {
-      background: #22c55e;
-      color: #ffffff;
-      border-color: #22c55e;
-    }
+    .btn-whatsapp { background: #22c55e; color: #ffffff; border-color: #22c55e; }
 
     /* --- CONTAINER & TABS --- */
-    .container {
-      max-width: 1120px;
-      margin: 0 auto;
-      padding: 18px 16px 48px;
-    }
+    .container { max-width: 1120px; margin: 0 auto; padding: 18px 16px 48px; }
 
     .main-tabs {
       display: flex;
@@ -418,11 +366,7 @@
       border-color: var(--slate-900);
     }
 
-    .grid-2 {
-      display: grid;
-      grid-template-columns: 1.05fr 0.95fr;
-      gap: 18px;
-    }
+    .grid-2 { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 18px; }
 
     .card {
       background: #ffffff;
@@ -441,12 +385,7 @@
     }
 
     /* --- SCANNER & EDITABLE KG VALUATION CARD --- */
-    .scanner-controls {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 12px;
-    }
+    .scanner-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
 
     .btn-blue {
       background: var(--blue);
@@ -484,11 +423,7 @@
     }
 
     .preview-box video,
-    .preview-box canvas {
-      max-width: 100%;
-      max-height: 380px;
-      display: block;
-    }
+    .preview-box canvas { max-width: 100%; max-height: 380px; display: block; }
 
     .preview-placeholder {
       color: #94a3b8;
@@ -505,12 +440,7 @@
       margin-bottom: 12px;
     }
 
-    .price-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 10px;
-      margin: 10px 0 8px;
-    }
+    .price-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 10px 0 8px; }
 
     .price-box {
       background: #ffffff;
@@ -527,12 +457,8 @@
       margin-bottom: 2px;
     }
 
-    .price-box strong {
-      font-size: 20px;
-      color: var(--slate-900);
-    }
+    .price-box strong { font-size: 20px; color: var(--slate-900); }
 
-    /* Editable Total Weight Bar */
     .weight-edit-bar {
       display: flex;
       align-items: center;
@@ -545,17 +471,8 @@
       margin-bottom: 8px;
     }
 
-    .weight-edit-bar label {
-      font-size: 12.5px;
-      font-weight: 700;
-      color: var(--slate-900);
-    }
-
-    .weight-input-wrap {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
+    .weight-edit-bar label { font-size: 12.5px; font-weight: 700; color: var(--slate-900); }
+    .weight-input-wrap { display: flex; align-items: center; gap: 6px; }
 
     .kg-input-box {
       width: 82px;
@@ -569,11 +486,7 @@
       text-align: right;
     }
 
-    .kg-input-box:focus {
-      outline: none;
-      background: #ffffff;
-      border-color: var(--blue-dark);
-    }
+    .kg-input-box:focus { outline: none; background: #ffffff; border-color: var(--blue-dark); }
 
     .price-mode-toggle {
       display: grid;
@@ -596,18 +509,9 @@
       color: var(--green-dark);
     }
 
-    .price-mode-btn.active {
-      background: var(--green);
-      color: #ffffff;
-    }
+    .price-mode-btn.active { background: var(--green); color: #ffffff; }
 
-    .detected-list {
-      list-style: none;
-      margin-top: 6px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
+    .detected-list { list-style: none; margin-top: 6px; display: flex; flex-direction: column; gap: 6px; }
 
     .detected-list li {
       background: #ffffff;
@@ -633,49 +537,48 @@
       color: var(--slate-900);
     }
 
-    .item-kg-input:focus {
-      outline: none;
-      border-color: var(--green);
-      background: #ffffff;
-    }
+    .item-kg-input:focus { outline: none; border-color: var(--green); background: #ffffff; }
 
-    /* --- PHONEPE QR BOX & PDF RECEIPT --- */
-    .qr-box {
-      background: #faf5ff;
-      border: 1.5px dashed #c084fc;
+    /* --- RAZORPAY SUMMARY BOX & RECEIPT --- */
+    .rzp-summary-box {
+      background: #eff6ff;
+      border: 1.5px solid #93c5fd;
       border-radius: 14px;
       padding: 14px;
       text-align: center;
       margin-bottom: 12px;
     }
 
-    .timer-badge {
+    .mode-badge {
       display: inline-block;
-      background: #ede9fe;
-      color: var(--purple-dark);
-      border: 1px solid #d8b4fe;
-      padding: 4px 12px;
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+      padding: 3px 10px;
       border-radius: 999px;
-      font-size: 12.5px;
+      font-size: 11.5px;
       font-weight: 800;
-      margin-bottom: 8px;
+      margin-bottom: 6px;
     }
 
-    .timer-badge.urgent {
-      background: #fee2e2;
-      color: var(--red);
-      border-color: #fca5a5;
-    }
-
-    .qr-box img {
-      max-width: 210px;
-      max-height: 210px;
+    .demo-hints {
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
       border-radius: 10px;
-      border: 1px solid #e9d5ff;
-      background: #ffffff;
-      padding: 6px;
-      margin: 8px auto;
-      display: block;
+      padding: 10px 12px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: var(--slate-700);
+      margin-bottom: 12px;
+      text-align: left;
+    }
+
+    .demo-hints code {
+      background: #e2e8f0;
+      padding: 1px 4px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
     }
 
     .success-banner {
@@ -687,17 +590,8 @@
       margin-bottom: 12px;
     }
 
-    .success-banner h3 {
-      color: #15803d;
-      font-size: 18px;
-      margin-bottom: 4px;
-    }
-
-    .success-banner p {
-      color: #166534;
-      font-size: 12.5px;
-      font-weight: 600;
-    }
+    .success-banner h3 { color: #15803d; font-size: 18px; margin-bottom: 4px; }
+    .success-banner p { color: #166534; font-size: 12.5px; font-weight: 600; }
 
     .receipt-summary-box {
       background: #f8fafc;
@@ -711,22 +605,16 @@
     .receipt-row {
       display: flex;
       justify-content: space-between;
+      gap: 8px;
       padding: 6px 0;
       border-bottom: 1px solid #e2e8f0;
       font-size: 12.5px;
     }
 
-    .receipt-row:last-child {
-      border-bottom: none;
-    }
+    .receipt-row:last-child { border-bottom: none; }
 
     /* --- MARKETPLACE & IMPACT --- */
-    .filter-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-bottom: 14px;
-    }
+    .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 
     .filter-chip {
       padding: 6px 12px;
@@ -738,11 +626,7 @@
       cursor: pointer;
     }
 
-    .filter-chip.active {
-      background: var(--green);
-      color: #ffffff;
-      border-color: var(--green);
-    }
+    .filter-chip.active { background: var(--green); color: #ffffff; border-color: var(--green); }
 
     .listings-grid {
       display: grid;
@@ -785,34 +669,14 @@
       padding: 16px;
     }
 
-    .kpi-card span {
-      font-size: 12.5px;
-      color: var(--slate-500);
-      font-weight: 600;
-    }
+    .kpi-card span { font-size: 12.5px; color: var(--slate-500); font-weight: 600; }
+    .kpi-card h3 { font-size: 24px; margin-top: 4px; color: var(--green-dark); }
 
-    .kpi-card h3 {
-      font-size: 24px;
-      margin-top: 4px;
-      color: var(--green-dark);
-    }
-
-    @media (max-width: 768px) {
-      .grid-2 {
-        grid-template-columns: 1fr;
-      }
-    }
+    @media (max-width: 768px) { .grid-2 { grid-template-columns: 1fr; } }
 
     @media (max-width: 480px) {
-      .auth-card,
-      .modal-card {
-        padding: 16px 14px;
-        border-radius: 16px;
-      }
-      .trial-btn-compact {
-        padding: 7px 10px;
-        font-size: 12px;
-      }
+      .auth-card, .modal-card { padding: 16px 14px; border-radius: 16px; }
+      .trial-btn-compact { padding: 7px 10px; font-size: 12px; }
     }
   </style>
 </head>
@@ -958,33 +822,32 @@
     </div>
   </div>
 
-  <!-- ================= BUYER-ONLY PHONEPE PAYMENT & PDF RECEIPT MODAL ================= -->
+  <!-- ================= BUYER-ONLY RAZORPAY PAYMENT & PDF RECEIPT MODAL ================= -->
   <div id="paymentModal" class="modal-overlay" style="display: none;">
     <div class="modal-card">
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-        <strong style="font-size: 17px; color: var(--purple);">📲 PhonePe / UPI QR Payment</strong>
+        <strong style="font-size: 17px; color: var(--indigo-dark);">💳 Secure Checkout — Razorpay</strong>
         <button type="button" onclick="closePaymentModal()" style="background: none; border: none; font-size: 18px; font-weight: 700; color: var(--slate-500); cursor: pointer;">✕</button>
       </div>
 
       <div id="paymentStepForm">
-        <div class="qr-box">
-          <div id="paymentTimerBadge" class="timer-badge">⏳ Payment closes in: 02:00</div>
-          <div style="font-size: 12.5px; font-weight: 700; color: var(--purple);">
-            Scan with PhonePe, GPay, or Paytm
+        <div class="rzp-summary-box">
+          <div id="paymentModeBadge" class="mode-badge" style="display: none;">🧪 Test Mode (Simulated — ₹0 Real Money)</div>
+          <div style="font-size: 12.5px; font-weight: 700; color: var(--indigo-dark);">
+            UPI, Cards, Netbanking & Wallets
           </div>
-          <div style="font-size: 22px; font-weight: 800; color: var(--slate-900); margin-top: 2px;">
-            Amount to Pay: <span id="modalPayAmount" style="color: var(--green-dark);">₹0</span>
+          <div style="font-size: 24px; font-weight: 800; color: var(--slate-900); margin-top: 4px;">
+            Total: <span id="modalPayAmount" style="color: var(--green-dark);">₹0</span>
           </div>
-          <img id="phonepeQrImg" src="/static/phonepe_qr.png" alt="PhonePe QR Code" onerror="handleMissingQrImage(this)" />
-          <div id="qrUploadFallback" style="display: none; margin-top: 6px;">
-            <p style="font-size: 11.5px; color: var(--slate-700); margin-bottom: 6px;">
-              Save your QR at <code>static/phonepe_qr.png</code> or select your PhonePe QR image below:
-            </p>
-            <input type="file" accept="image/*" onchange="previewTempQr(event)" style="font-size: 12px;" />
-          </div>
-          <div style="font-size: 11.5px; color: var(--slate-500); margin-top: 4px;">
+          <div style="font-size: 12px; color: var(--slate-500); margin-top: 4px;">
             Item: <strong id="modalPayItemTitle">Recyclable Lot</strong>
           </div>
+        </div>
+
+        <div id="testDemoHintsBox" class="demo-hints" style="display: none;">
+          <strong>Demo Test Credentials (No Real Money Deducted):</strong><br />
+          • UPI Success: <code>success@razorpay</code> · Fail: <code>failure@razorpay</code><br />
+          • Card (Mastercard): <code>5555 5100 0008 1006</code> (any future date/CVV, 4–10 digit OTP)
         </div>
 
         <div class="form-group">
@@ -992,8 +855,8 @@
           <input type="email" id="payReceiptEmail" class="form-control" placeholder="your-email@gmail.com" />
         </div>
 
-        <button type="button" id="confirmPayBtn" class="btn-phonepe" onclick="confirmPaymentAndGeneratePdf()">
-          ✅ Payment Completed — Generate PDF Receipt
+        <button type="button" id="confirmPayBtn" class="btn-rzp" onclick="startRazorpayCheckout()">
+          🔒 Pay Securely with Razorpay
         </button>
         <p id="paymentStatusMsg" class="status-msg"></p>
       </div>
@@ -1001,7 +864,7 @@
       <div id="paymentSuccessSection" style="display: none;">
         <div class="success-banner">
           <h3>✅ Payment Successfully Completed!</h3>
-          <p id="successEmailNote">Your PDF receipt has been generated automatically and emailed.</p>
+          <p id="successEmailNote">Payment verified and PDF receipt generated automatically.</p>
         </div>
 
         <div id="receiptSummaryDetails" class="receipt-summary-box"></div>
@@ -1035,7 +898,7 @@
   <main class="container">
     <!-- BUYER-ONLY NAVIGATION TABS -->
     <div id="buyerTabsNav" class="main-tabs" style="display: none;">
-      <button type="button" id="navTabMarketplace" class="main-tab active" onclick="switchMainTab('marketplace', this)">🛒 Waste Marketplace & PhonePe Payment</button>
+      <button type="button" id="navTabMarketplace" class="main-tab active" onclick="switchMainTab('marketplace', this)">🛒 Waste Marketplace & Checkout</button>
       <button type="button" id="navTabScanner" class="main-tab" onclick="switchMainTab('scanner', this)">📸 AI Vision Scanner & Quote</button>
       <button type="button" id="navTabImpact" class="main-tab" onclick="switchMainTab('impact', this)">🌱 CO₂ & Environmental Impact</button>
     </div>
@@ -1079,7 +942,6 @@
             Upload a photo to detect items, or edit any kg weight below to update the Market Value automatically.
           </p>
 
-          <!-- Standard Market Value & EcoTrade Offer / Listing Price -->
           <div class="price-row">
             <div class="price-box">
               <small>Standard Market Value</small>
@@ -1091,7 +953,6 @@
             </div>
           </div>
 
-          <!-- Editable Total Weight (kg) & Material Selector -->
           <div class="weight-edit-bar">
             <div style="display: flex; align-items: center; gap: 6px;">
               <label for="netWeightInput">Edit Total Weight:</label>
@@ -1117,7 +978,6 @@
             </div>
           </div>
 
-          <!-- Toggle: Market Rate Price vs Custom Price -->
           <div class="price-mode-toggle">
             <button type="button" id="modeMarketBtn" class="price-mode-btn active" onclick="setPriceMode('market')">
               📊 Market Rate Price
@@ -1127,7 +987,6 @@
             </button>
           </div>
 
-          <!-- Custom Price Input -->
           <div id="customPriceBox" style="display: none; margin-bottom: 8px;">
             <label for="customPriceInput" style="display: block; font-size: 12px; font-weight: 700; color: var(--green-dark); margin-bottom: 4px;">
               Enter Your Custom Selling Price (₹)
@@ -1137,12 +996,11 @@
 
           <!-- BUYER-ONLY PAYMENT BUTTON (Hidden in Seller Account) -->
           <div id="buyerScannerPayWrapper" style="display: none; margin-bottom: 8px;">
-            <button type="button" class="btn-phonepe" onclick="openScannerPaymentModal()">
-              💳 Make Payment (PhonePe QR)
+            <button type="button" class="btn-rzp" onclick="openScannerPaymentModal()">
+              💳 Make Payment (Razorpay)
             </button>
           </div>
 
-          <!-- Detected Items in Frame (Each Item's kg is Editable) -->
           <div id="detectedItemsWrapper" style="display: none; margin-top: 8px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <strong style="font-size: 12.5px;">Detected Items in Frame (Edit kg):</strong>
@@ -1179,15 +1037,15 @@
       </div>
     </section>
 
-    <!-- TAB 2: BUYER MARKETPLACE & PHONEPE PAYMENT -->
+    <!-- TAB 2: BUYER MARKETPLACE & RAZORPAY CHECKOUT -->
     <section id="tab-marketplace" style="display: none;">
       <div class="card" style="margin-bottom: 16px;">
         <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;">
-          <h2>♻️ Buy Recyclable Waste Lots & Pay via PhonePe QR</h2>
+          <h2>♻️ Buy Recyclable Waste Lots</h2>
           <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px;">
             <span id="cartSummary" style="font-size: 13px; font-weight: 700;">Cart: 0 items (₹0)</span>
-            <button type="button" class="btn-phonepe" style="width: auto; padding: 8px 14px; font-size: 13px;" onclick="openCartPaymentModal()">
-              💳 Pay Cart via PhonePe QR
+            <button type="button" class="btn-rzp" style="width: auto; padding: 8px 14px; font-size: 13px;" onclick="openCartPaymentModal()">
+              💳 Pay Cart with Razorpay
             </button>
           </div>
         </div>
@@ -1249,17 +1107,15 @@
 
     // --- GLOBAL STATE ---
     let selectedPortal = "seller";
-    let priceMode = "market"; // 'market' or 'custom'
+    let priceMode = "market";
     let detectedItemsState = [];
     let currentUser = null;
     let trialTimerInterval = null;
-    let paymentTimerInterval = null;
-    let paymentSecondsLeft = 120;
-    let paymentOpenedAt = 0;
     let currentScanFile = null;
     let latestAnalysis = null;
     let latestReceiptNo = "RCT-0000";
     let latestReceiptPdfBlob = null;
+    let paymentConfig = { configured: false, mode: "unconfigured" };
     let activePaymentContext = {
       amount: 15,
       title: "Recyclable Waste Lot",
@@ -1279,6 +1135,7 @@
     window.addEventListener("DOMContentLoaded", () => {
       selectPortalType("seller");
       loadMarketRates();
+      loadPaymentConfig();
       loadCommunityConfig();
       refreshDisplayedPrices();
 
@@ -1301,6 +1158,13 @@
           marketRatesMap = data.rates;
           refreshDisplayedPrices();
         }
+      } catch (e) {}
+    }
+
+    async function loadPaymentConfig() {
+      try {
+        const res = await fetch("/api/payments/config");
+        paymentConfig = await res.json();
       } catch (e) {}
     }
 
@@ -1352,12 +1216,10 @@
 
       document.getElementById("resMarketPrice").textContent = `₹${marketTotal}`;
       document.getElementById("resEcoPrice").textContent = `₹${activePrice}`;
-
-      if (priceMode === "custom") {
-        document.getElementById("offerBoxLabel").textContent = `Custom Seller Price (${weight.toFixed(2)} kg)`;
-      } else {
-        document.getElementById("offerBoxLabel").textContent = `EcoTrade AI Offer (${weight.toFixed(2)} kg)`;
-      }
+      document.getElementById("offerBoxLabel").textContent =
+        priceMode === "custom"
+          ? `Custom Seller Price (${weight.toFixed(2)} kg)`
+          : `EcoTrade AI Offer (${weight.toFixed(2)} kg)`;
     }
 
     function onMaterialChanged() {
@@ -1369,7 +1231,6 @@
       refreshDisplayedPrices();
     }
 
-    // Triggered when the user edits an individual item's kg in "Detected Items in Frame"
     function onItemWeightEdited(index, rawValue) {
       const parsed = parseFloat(rawValue);
       const newW = isNaN(parsed) || parsed < 0 ? 0 : parsed;
@@ -1378,7 +1239,6 @@
       const sumWeight = detectedItemsState.reduce((s, it) => s + (Number(it.estimated_weight_kg) || 0), 0);
       document.getElementById("netWeightInput").value = sumWeight.toFixed(2);
 
-      // Update per-item ₹ tag next to the input
       const itemRate = marketRatesMap[detectedItemsState[index].material_type] || 15;
       const itemPriceEl = document.getElementById(`itemMarketTag-${index}`);
       if (itemPriceEl) {
@@ -1391,7 +1251,6 @@
       refreshDisplayedPrices();
     }
 
-    // Triggered when the user edits the "Edit Total Weight (kg)" box directly
     function onTotalWeightEdited(rawValue) {
       const parsed = parseFloat(rawValue);
       const newTotal = isNaN(parsed) || parsed < 0 ? 0 : parsed;
@@ -1505,13 +1364,13 @@
         buyerBtn.className = "portal-btn active-buyer";
         sellerBtn.className = "portal-btn";
         banner.className = "portal-banner buyer-theme";
-        banner.innerHTML = "🏭 <strong>Buyer Portal:</strong> Browse waste lots, pay sellers via PhonePe QR, and download PDF receipts.";
+        banner.innerHTML = "🏭 <strong>Buyer Portal:</strong> Browse waste lots, pay automatically via Razorpay, and download PDF receipts.";
         loginTabBtn.textContent = "Buyer Log In";
         signupTabBtn.textContent = "Create Buyer Account";
         loginSubmitBtn.textContent = "🔒 Log In as Buyer";
-        loginSubmitBtn.style.background = "var(--purple)";
+        loginSubmitBtn.style.background = "var(--indigo)";
         sendOtpBtn.textContent = "✉️ Send Buyer Verification OTP";
-        sendOtpBtn.style.background = "var(--purple)";
+        sendOtpBtn.style.background = "var(--indigo)";
         trialBtn.textContent = "⏱️ Try Buyer View Free for 5 Mins (No Signup)";
         document.getElementById("signupNameLabel").textContent = "Buyer / Recycling Company Name";
         roleSelect.innerHTML = `
@@ -1549,9 +1408,7 @@
 
     function openForgotPassword() {
       const loginEmailVal = document.getElementById("loginEmail").value.trim();
-      if (loginEmailVal) {
-        document.getElementById("resetEmail").value = loginEmailVal;
-      }
+      if (loginEmailVal) document.getElementById("resetEmail").value = loginEmailVal;
       document.getElementById("portalSwitcherRow").style.display = "none";
       document.getElementById("portalDescriptionBanner").style.display = "none";
       document.getElementById("authTabsRow").style.display = "none";
@@ -1564,9 +1421,7 @@
       document.getElementById("resetStatusMsg").textContent = "";
     }
 
-    function closeForgotPassword() {
-      switchAuthTab("login");
-    }
+    function closeForgotPassword() { switchAuthTab("login"); }
 
     async function requestPasswordResetOtp() {
       const email = document.getElementById("resetEmail").value.trim();
@@ -1588,7 +1443,6 @@
         const res = await fetch("/api/password/request-otp", { method: "POST", body: fd });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Failed to send reset OTP.");
-
         statusEl.className = "status-msg status-success";
         statusEl.textContent = "✅ OTP sent! Check your email inbox and enter the 6-digit code below.";
         document.getElementById("resetStep2").style.display = "block";
@@ -1606,7 +1460,6 @@
       const otp = document.getElementById("resetOtpInput").value.trim();
       const statusEl = document.getElementById("resetStatusMsg");
       const btn = document.getElementById("verifyResetOtpBtn");
-
       if (otp.length !== 6) {
         statusEl.className = "status-msg status-error";
         statusEl.textContent = "⚠️ Please enter the 6-digit OTP code from your email.";
@@ -1615,7 +1468,6 @@
 
       btn.disabled = true;
       btn.textContent = "Verifying...";
-
       try {
         const fd = new FormData();
         fd.append("email", email);
@@ -1623,7 +1475,6 @@
         const res = await fetch("/api/password/verify-otp", { method: "POST", body: fd });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Invalid OTP code.");
-
         statusEl.className = "status-msg status-success";
         statusEl.textContent = "✅ OTP verified! Now create your new password below.";
         document.getElementById("resetStep3").style.display = "block";
@@ -1642,7 +1493,6 @@
       const newPassword = document.getElementById("resetNewPassword").value;
       const statusEl = document.getElementById("resetStatusMsg");
       const btn = document.getElementById("saveNewPasswordBtn");
-
       if (newPassword.length < 6) {
         statusEl.className = "status-msg status-error";
         statusEl.textContent = "⚠️ New password must be at least 6 characters long.";
@@ -1651,7 +1501,6 @@
 
       btn.disabled = true;
       btn.textContent = "Updating Password...";
-
       try {
         const fd = new FormData();
         fd.append("email", email);
@@ -1660,7 +1509,6 @@
         const res = await fetch("/api/password/reset", { method: "POST", body: fd });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Could not update password.");
-
         statusEl.className = "status-msg status-success";
         statusEl.textContent = "✅ Password updated! Redirecting to Log In...";
         setTimeout(() => {
@@ -1683,7 +1531,6 @@
       const password = document.getElementById("loginPassword").value;
       const statusEl = document.getElementById("loginStatus");
       const btn = document.getElementById("loginSubmitBtn");
-
       if (!email || !password) {
         statusEl.textContent = "⚠️ Please enter both email and password.";
         return;
@@ -1692,7 +1539,6 @@
       btn.disabled = true;
       btn.textContent = "Signing In...";
       statusEl.textContent = "";
-
       try {
         const fd = new FormData();
         fd.append("email", email);
@@ -1701,7 +1547,6 @@
         const res = await fetch("/api/login", { method: "POST", body: fd });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Invalid email or password.");
-
         localStorage.setItem("ecotrade_user", JSON.stringify(data));
         unlockApp(data, false);
       } catch (err) {
@@ -1723,7 +1568,6 @@
       btn.disabled = true;
       btn.textContent = "Sending OTP...";
       statusEl.textContent = "";
-
       try {
         const fd = new FormData();
         fd.append("full_name", fullName);
@@ -1731,11 +1575,9 @@
         fd.append("account_type", selectedPortal);
         fd.append("role", role);
         fd.append("password", password);
-
         const res = await fetch("/api/signup/request-otp", { method: "POST", body: fd });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "Failed to send OTP.");
-
         statusEl.className = "status-msg status-success";
         statusEl.textContent = `✅ 6-digit OTP sent to ${data.email} for your ${selectedPortal.toUpperCase()} account!`;
         document.getElementById("signupOtpBox").style.display = "block";
@@ -1756,16 +1598,13 @@
 
       btn.disabled = true;
       btn.textContent = "Verifying OTP...";
-
       try {
         const fd = new FormData();
         fd.append("email", email);
         fd.append("otp", otp);
-
         const res = await fetch("/api/signup/verify-otp", { method: "POST", body: fd });
         const data = await res.json();
         if (!res.ok) throw new Error(data.detail || "OTP verification failed.");
-
         localStorage.setItem("ecotrade_user", JSON.stringify(data));
         unlockApp(data, false);
       } catch (err) {
@@ -1794,7 +1633,6 @@
 
       document.getElementById("authOverlay").style.display = "none";
       const badge = document.getElementById("userBadge");
-
       if (trialTimerInterval) clearInterval(trialTimerInterval);
 
       if (isTrial) {
@@ -1843,70 +1681,13 @@
 
     function logoutUser() {
       if (trialTimerInterval) clearInterval(trialTimerInterval);
-      clearPaymentTimer();
       localStorage.removeItem("ecotrade_user");
       currentUser = null;
       document.getElementById("authOverlay").style.display = "flex";
       switchAuthTab("login");
     }
 
-    // --- BUYER-ONLY PHONEPE QR PAYMENT, 2-MIN TIMEOUT & PDF RECEIPT GENERATOR ---
-    function handleMissingQrImage(imgEl) {
-      imgEl.style.display = "none";
-      document.getElementById("qrUploadFallback").style.display = "block";
-    }
-
-    function previewTempQr(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      const imgEl = document.getElementById("phonepeQrImg");
-      imgEl.src = URL.createObjectURL(file);
-      imgEl.style.display = "block";
-      document.getElementById("qrUploadFallback").style.display = "none";
-    }
-
-    function clearPaymentTimer() {
-      if (paymentTimerInterval) {
-        clearInterval(paymentTimerInterval);
-        paymentTimerInterval = null;
-      }
-    }
-
-    function startPaymentTimer() {
-      clearPaymentTimer();
-      paymentSecondsLeft = 120;
-      paymentOpenedAt = Date.now();
-
-      const badge = document.getElementById("paymentTimerBadge");
-      const statusEl = document.getElementById("paymentStatusMsg");
-      const confirmBtn = document.getElementById("confirmPayBtn");
-
-      badge.className = "timer-badge";
-      badge.textContent = "⏳ Payment closes in: 02:00";
-      confirmBtn.disabled = false;
-
-      paymentTimerInterval = setInterval(() => {
-        paymentSecondsLeft--;
-        const mins = String(Math.max(0, Math.floor(paymentSecondsLeft / 60))).padStart(2, "0");
-        const secs = String(Math.max(0, paymentSecondsLeft % 60)).padStart(2, "0");
-        badge.textContent = `⏳ Payment closes in: ${mins}:${secs}`;
-
-        if (paymentSecondsLeft <= 30) {
-          badge.classList.add("urgent");
-        }
-
-        if (paymentSecondsLeft <= 0) {
-          clearPaymentTimer();
-          confirmBtn.disabled = true;
-          statusEl.className = "status-msg status-error";
-          statusEl.textContent = "⏱️ Payment time limit (2 minutes) expired. Closing payment window...";
-          setTimeout(() => {
-            closePaymentModal();
-          }, 1500);
-        }
-      }, 1000);
-    }
-
+    // --- BUYER-ONLY RAZORPAY CHECKOUT & PDF RECEIPT GENERATOR ---
     function openPaymentModalWithContext(ctx) {
       if (!currentUser || currentUser.account_type !== "buyer") {
         alert("Only Buyer accounts can make payments.");
@@ -1918,15 +1699,21 @@
       document.getElementById("modalPayItemTitle").textContent = ctx.title;
       document.getElementById("paymentStatusMsg").textContent = "";
 
+      const isTest = paymentConfig.mode === "test";
+      document.getElementById("paymentModeBadge").style.display = isTest ? "inline-block" : "none";
+      document.getElementById("testDemoHintsBox").style.display = isTest ? "block" : "none";
+
       const quoteEmail = document.getElementById("quoteRecipientEmail").value.trim();
       const userEmail = currentUser && currentUser.email ? currentUser.email : "";
       document.getElementById("payReceiptEmail").value = userEmail || quoteEmail;
 
+      const btn = document.getElementById("confirmPayBtn");
+      btn.disabled = false;
+      btn.textContent = "🔒 Pay Securely with Razorpay";
+
       document.getElementById("paymentStepForm").style.display = "block";
       document.getElementById("paymentSuccessSection").style.display = "none";
       document.getElementById("paymentModal").style.display = "flex";
-
-      startPaymentTimer();
     }
 
     function openScannerPaymentModal() {
@@ -1982,7 +1769,6 @@
     }
 
     function closePaymentModal() {
-      clearPaymentTimer();
       document.getElementById("paymentModal").style.display = "none";
     }
 
@@ -1994,10 +1780,14 @@
           .replace(/\(/g, "\\(")
           .replace(/\)/g, "\\)");
 
+      const statusText = details.isTestMode
+        ? "VERIFIED & CAPTURED (TEST MODE)"
+        : "VERIFIED & CAPTURED";
+
       const lines = [
         "0.024 0.306 0.231 rg 0 742 595 100 re f",
         "BT /F2 22 Tf 1 1 1 rg 40 798 Td (EcoTrade AI) Tj ET",
-        "BT /F1 11 Tf 0.65 0.95 0.82 rg 40 776 Td (OFFICIAL PHONEPE / UPI BUYER PAYMENT RECEIPT) Tj ET",
+        "BT /F1 11 Tf 0.65 0.95 0.82 rg 40 776 Td (OFFICIAL RAZORPAY PAYMENT RECEIPT) Tj ET",
         "0.86 0.99 0.91 rg 455 776 100 32 re f",
         "BT /F2 13 Tf 0.08 0.50 0.24 rg 482 787 Td (PAID) Tj ET",
         "0.94 0.99 0.96 rg 40 645 515 78 re f",
@@ -2008,10 +1798,10 @@
 
       const rows = [
         ["Receipt Number", details.receiptNo],
-        ["Payment Status", "PAYMENT SUCCESSFULLY COMPLETED"],
+        ["Payment Status", statusText],
+        ["Razorpay Order ID", details.orderId],
+        ["Razorpay Payment ID", details.paymentId],
         ["Payment Date & Time", details.paidAt],
-        ["Payment Method", "PhonePe / UPI QR"],
-        ["Transaction Ref", details.txnRef],
         ["Buyer Email", details.recipientEmail],
         ["Seller / Location", details.seller.slice(0, 38)],
         ["Waste Lot Title", details.title.slice(0, 38)],
@@ -2045,7 +1835,6 @@
       const header = "%PDF-1.4\n";
       let offset = encoder.encode(header).length;
       const offsets = [0];
-
       objects.forEach((obj) => {
         offsets.push(offset);
         offset += encoder.encode(obj).length;
@@ -2058,9 +1847,7 @@
       }
 
       const trailer = `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
-      const fullPdfString = header + objects.join("") + xref + trailer;
-
-      return new Blob([encoder.encode(fullPdfString)], { type: "application/pdf" });
+      return new Blob([encoder.encode(header + objects.join("") + xref + trailer)], { type: "application/pdf" });
     }
 
     function downloadReceiptPdf() {
@@ -2074,17 +1861,10 @@
       document.body.removeChild(link);
     }
 
-    async function confirmPaymentAndGeneratePdf() {
+    async function startRazorpayCheckout() {
       const email = document.getElementById("payReceiptEmail").value.trim();
       const statusEl = document.getElementById("paymentStatusMsg");
       const btn = document.getElementById("confirmPayBtn");
-
-      if (paymentSecondsLeft <= 0) {
-        statusEl.className = "status-msg status-error";
-        statusEl.textContent = "⏱️ Payment session expired. Please reopen Make Payment.";
-        setTimeout(() => closePaymentModal(), 1000);
-        return;
-      }
 
       if (!email) {
         statusEl.className = "status-msg status-error";
@@ -2092,45 +1872,21 @@
         return;
       }
 
-      const elapsedSeconds = Math.floor((Date.now() - paymentOpenedAt) / 1000);
-      btn.disabled = true;
-      btn.textContent = "⏳ Generating PDF Receipt & Sending Email...";
-      statusEl.textContent = "";
-
-      const now = new Date();
-      const yyyymmdd = now.toISOString().slice(0, 10).replace(/-/g, "");
-      const rand4 = Math.floor(1000 + Math.random() * 9000);
-      const receiptNo = `RCT-${yyyymmdd}-${rand4}`;
-      const txnRef = `UPI-${yyyymmdd}-${Math.floor(100000 + Math.random() * 900000)}`;
-      latestReceiptNo = receiptNo;
-
-      const paidAt = now.toLocaleString("en-IN", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-        hour: "2-digit",
-        minute: "2-digit",
-      });
+      if (typeof Razorpay === "undefined") {
+        statusEl.className = "status-msg status-error";
+        statusEl.textContent = "⚠️ Razorpay Checkout script failed to load. Check your connection and reload.";
+        return;
+      }
 
       const { amount, title, material, weight, seller, listingIds } = activePaymentContext;
       const payerName = currentUser ? currentUser.full_name : "EcoTrade Buyer";
 
-      try {
-        const pdfBlob = buildReceiptPdfBlob({
-          receiptNo,
-          txnRef,
-          paidAt,
-          recipientEmail: email,
-          seller,
-          title,
-          material,
-          weight,
-          amount,
-        });
-        latestReceiptPdfBlob = pdfBlob;
+      btn.disabled = true;
+      btn.textContent = "Creating Order...";
+      statusEl.textContent = "";
 
+      try {
         const fd = new FormData();
-        fd.append("receipt_no", receiptNo);
         fd.append("recipient_email", email);
         fd.append("payer_name", payerName);
         fd.append("seller", seller);
@@ -2138,49 +1894,113 @@
         fd.append("material", material);
         fd.append("weight", weight);
         fd.append("amount", amount);
-        fd.append("utr_number", txnRef);
-        fd.append("elapsed_seconds", elapsedSeconds);
         fd.append("listing_ids_json", JSON.stringify(listingIds || []));
-        fd.append("paid_at", paidAt);
-        fd.append("receipt_pdf", pdfBlob, `${receiptNo}.pdf`);
 
-        const res = await fetch("/api/payments/confirm", { method: "POST", body: fd });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.detail || "Could not complete payment receipt.");
+        const orderRes = await fetch("/api/payments/razorpay/create-order", { method: "POST", body: fd });
+        const orderData = await orderRes.json();
+        if (!orderRes.ok) throw new Error(orderData.detail || "Could not create Razorpay order.");
 
-        clearPaymentTimer();
+        const options = {
+          key: orderData.key_id,
+          amount: orderData.amount_paise,
+          currency: orderData.currency,
+          name: "EcoTrade AI",
+          description: title,
+          order_id: orderData.order_id,
+          timeout: 120,
+          prefill: { name: payerName, email: email },
+          theme: { color: "#16a34a" },
+          handler: async function (response) {
+            btn.textContent = "Verifying Payment...";
+            statusEl.className = "status-msg";
+            statusEl.textContent = "⏳ Verifying signature and generating PDF receipt...";
 
-        if (listingIds && listingIds.length > 0) {
-          listingIds.forEach(id => pickupCart.delete(id));
-          updateCartSummaryText();
-          loadListings();
-          loadImpact();
-        }
+            const suffix = response.razorpay_payment_id.replace("pay_", "").slice(-8).toUpperCase();
+            const receiptNo = `RCT-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${suffix}`;
+            const paidAt = new Date().toLocaleString("en-IN", {
+              timeZone: "Asia/Kolkata", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
+            }) + " IST";
 
-        document.getElementById("successEmailNote").textContent =
-          `PDF receipt (${receiptNo}.pdf) has been generated and emailed to ${email}.`;
-        document.getElementById("receiptSummaryDetails").innerHTML = `
-          <div class="receipt-row"><span>Receipt No.</span><strong>${receiptNo}</strong></div>
-          <div class="receipt-row"><span>Status</span><strong style="color:#15803d;">Payment Successfully Completed</strong></div>
-          <div class="receipt-row"><span>Amount Paid</span><strong style="color:#15803d;">₹${amount}.00</strong></div>
-          <div class="receipt-row"><span>Payment Mode</span><strong>PhonePe / UPI QR</strong></div>
-          <div class="receipt-row"><span>Date & Time</span><strong>${paidAt}</strong></div>
-          <div class="receipt-row"><span>Item</span><strong>${title} (${weight} kg)</strong></div>
-          <div class="receipt-row"><span>Sent To</span><strong>${email}</strong></div>
-        `;
+            latestReceiptNo = receiptNo;
+            const pdfBlob = buildReceiptPdfBlob({
+              receiptNo,
+              orderId: orderData.order_id,
+              paymentId: response.razorpay_payment_id,
+              paidAt,
+              recipientEmail: email,
+              seller,
+              title,
+              material,
+              weight,
+              amount: orderData.amount_inr,
+              isTestMode: orderData.is_test_mode,
+            });
+            latestReceiptPdfBlob = pdfBlob;
 
-        document.getElementById("paymentStepForm").style.display = "none";
-        document.getElementById("paymentSuccessSection").style.display = "block";
+            const vfd = new FormData();
+            vfd.append("razorpay_order_id", response.razorpay_order_id);
+            vfd.append("razorpay_payment_id", response.razorpay_payment_id);
+            vfd.append("razorpay_signature", response.razorpay_signature);
+            vfd.append("receipt_pdf", pdfBlob, `${receiptNo}.pdf`);
 
-        downloadReceiptPdf();
+            try {
+              const verifyRes = await fetch("/api/payments/razorpay/verify", { method: "POST", body: vfd });
+              const verifyData = await verifyRes.json();
+              if (!verifyRes.ok) throw new Error(verifyData.detail || "Signature verification failed.");
+
+              if (listingIds && listingIds.length > 0) {
+                listingIds.forEach(id => pickupCart.delete(id));
+                updateCartSummaryText();
+                loadListings();
+                loadImpact();
+              }
+
+              const emailStatusText = verifyData.email_sent
+                ? `PDF receipt emailed to ${email}.`
+                : `PDF ready to download (email delivery skipped: ${verifyData.email_error || "check webhook config"}).`;
+
+              document.getElementById("successEmailNote").textContent =
+                `Verified ${orderData.is_test_mode ? "(Test Mode) " : ""}payment. ${emailStatusText}`;
+              document.getElementById("receiptSummaryDetails").innerHTML = `
+                <div class="receipt-row"><span>Receipt No.</span><strong>${verifyData.receipt_no}</strong></div>
+                <div class="receipt-row"><span>Status</span><strong style="color:#15803d;">Verified & Captured${orderData.is_test_mode ? " (Test)" : ""}</strong></div>
+                <div class="receipt-row"><span>Order ID</span><strong>${orderData.order_id}</strong></div>
+                <div class="receipt-row"><span>Payment ID</span><strong>${response.razorpay_payment_id}</strong></div>
+                <div class="receipt-row"><span>Amount Paid</span><strong style="color:#15803d;">₹${orderData.amount_inr}.00</strong></div>
+                <div class="receipt-row"><span>Item</span><strong>${title} (${weight} kg)</strong></div>
+                <div class="receipt-row"><span>Sent To</span><strong>${email}</strong></div>
+              `;
+              document.getElementById("paymentStepForm").style.display = "none";
+              document.getElementById("paymentSuccessSection").style.display = "block";
+              downloadReceiptPdf();
+            } catch (err) {
+              statusEl.className = "status-msg status-error";
+              statusEl.textContent = "⚠️ " + err.message;
+              btn.disabled = false;
+              btn.textContent = "🔒 Pay Securely with Razorpay";
+            }
+          },
+          modal: {
+            ondismiss: function () {
+              btn.disabled = false;
+              btn.textContent = "🔒 Pay Securely with Razorpay";
+            },
+          },
+        };
+
+        const rzp = new Razorpay(options);
+        rzp.on("payment.failed", function (resp) {
+          statusEl.className = "status-msg status-error";
+          statusEl.textContent = `⚠️ Payment failed: ${(resp.error && resp.error.description) || "Please try again."}`;
+          btn.disabled = false;
+          btn.textContent = "🔒 Retry Payment with Razorpay";
+        });
+        rzp.open();
       } catch (err) {
         statusEl.className = "status-msg status-error";
         statusEl.textContent = "⚠️ " + err.message;
-      } finally {
-        if (paymentSecondsLeft > 0) {
-          btn.disabled = false;
-        }
-        btn.textContent = "✅ Payment Completed — Generate PDF Receipt";
+        btn.disabled = false;
+        btn.textContent = "🔒 Pay Securely with Razorpay";
       }
     }
 
@@ -2360,18 +2180,14 @@
       fd.append("seller", seller);
       fd.append("notes", notes);
       fd.append("market_price_override", marketTotal);
-      if (priceMode === "custom") {
-        fd.append("custom_price", activePrice);
-      }
+      if (priceMode === "custom") fd.append("custom_price", activePrice);
       fd.append("lat", userLat);
       fd.append("lng", userLng);
 
       const res = await fetch("/api/listings", { method: "POST", body: fd });
       if (res.ok) {
         alert(`✅ Waste lot (${weight.toFixed(2)} kg) published to Marketplace at ₹${activePrice}!`);
-        if (currentUser && currentUser.account_type === "buyer") {
-          loadListings();
-        }
+        if (currentUser && currentUser.account_type === "buyer") loadListings();
       }
     }
 
@@ -2411,9 +2227,7 @@
         fd.append("eco_price", `₹${activePrice}`);
         fd.append("lat", userLat);
         fd.append("lng", userLng);
-        if (currentScanFile) {
-          fd.append("image", currentScanFile);
-        }
+        if (currentScanFile) fd.append("image", currentScanFile);
 
         const res = await fetch("/api/send-email", { method: "POST", body: fd });
         const data = await res.json();
@@ -2502,8 +2316,8 @@
                   ${inCart ? "✓ In Cart" : "+ Add Cart"}
                 </button>
               </div>
-              <button type="button" class="btn-phonepe" style="padding: 8px 10px; font-size: 13px;" onclick="paySingleListing(${item.id})">
-                💳 Pay Now (PhonePe QR) — ₹${item.eco_price}
+              <button type="button" class="btn-rzp" style="padding: 8px 10px; font-size: 13px;" onclick="paySingleListing(${item.id})">
+                💳 Pay Now (Razorpay) — ₹${item.eco_price}
               </button>
             </div>
           </div>

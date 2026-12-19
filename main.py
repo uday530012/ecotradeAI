@@ -8,11 +8,12 @@ import smtplib
 import hashlib
 import secrets
 import urllib.request
+from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
 from typing import Literal, List, Optional
 import dns.resolver
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, UploadFile, HTTPException
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
@@ -26,14 +27,21 @@ except ImportError:
     psycopg = None
     dict_row = None
 
+try:
+    import razorpay
+except ImportError:
+    razorpay = None
+
 load_dotenv()
 
-app = FastAPI(title="EcoTrade AI — Live Editable Weight, Market-Rate & Custom Pricing")
+app = FastAPI(title="EcoTrade AI — Full-Stack Vision, Separate Portals, Razorpay & Neon Postgres")
 client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 DATABASE_URL = os.getenv("DATABASE_URL", "").strip()
 DB_PATH = os.getenv("DB_PATH", "ecotrade.db")
 USE_POSTGRES = DATABASE_URL.startswith(("postgres://", "postgresql://"))
+
+IST = timezone(timedelta(hours=5, minutes=30))
 
 PENDING_OTPS = {}
 PENDING_RESET_OTPS = {}
@@ -60,11 +68,13 @@ CO2_SAVINGS_PER_KG = {
     "E-Waste": 4.5,
 }
 
+
 class DetectedWasteItem(BaseModel):
     label: str = Field(description="Specific item label, e.g., 'PET Bottles Cluster' or 'Cardboard Box'")
     material_type: Literal["Plastic", "Paper", "Metal", "Glass", "E-Waste"]
     estimated_weight_kg: float = Field(description="Realistic estimated weight in kg for this detected object/cluster")
     box_2d: List[int] = Field(description="2D bounding box [ymin, xmin, ymax, xmax] normalized to 0-1000")
+
 
 class AdvancedWasteAnalysis(BaseModel):
     primary_material: Literal["Plastic", "Paper", "Metal", "Glass", "E-Waste"]
@@ -79,7 +89,12 @@ class AdvancedWasteAnalysis(BaseModel):
         description="List of individual recyclable objects or piles detected in the frame (up to 10)"
     )
 
-# --- DATABASE CONNECTION HELPER (NEON POSTGRES + SQLITE FALLBACK) ---
+
+# --- HELPERS ---
+def format_ist_now() -> str:
+    return datetime.now(IST).strftime("%d %b %Y, %I:%M %p IST")
+
+
 def get_db():
     if USE_POSTGRES:
         if psycopg is None:
@@ -89,8 +104,10 @@ def get_db():
     conn.row_factory = sqlite3.Row
     return conn
 
+
 def placeholder() -> str:
     return "%s" if USE_POSTGRES else "?"
+
 
 def normalize_account_type(role_str: str) -> str:
     lower = (role_str or "").strip().lower()
@@ -98,11 +115,30 @@ def normalize_account_type(role_str: str) -> str:
         return "buyer"
     return "seller"
 
+
+def is_razorpay_test_mode() -> bool:
+    return os.getenv("RAZORPAY_KEY_ID", "").strip().startswith("rzp_test_")
+
+
+def get_razorpay_client():
+    if razorpay is None:
+        raise HTTPException(status_code=500, detail="razorpay package is not installed. Run: pip install razorpay")
+    key_id = os.getenv("RAZORPAY_KEY_ID", "").strip()
+    key_secret = os.getenv("RAZORPAY_KEY_SECRET", "").strip()
+    if not key_id or not key_secret:
+        raise HTTPException(
+            status_code=500,
+            detail="RAZORPAY_KEY_ID or RAZORPAY_KEY_SECRET is missing in environment variables."
+        )
+    return razorpay.Client(auth=(key_id, key_secret))
+
+
 # --- SECURITY & EMAIL HELPERS ---
 def hash_password(password: str) -> str:
     salt = secrets.token_hex(16)
     pwd_hash = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), 100_000).hex()
     return f"{salt}:{pwd_hash}"
+
 
 def verify_password(password: str, stored_hash: str) -> bool:
     try:
@@ -111,6 +147,7 @@ def verify_password(password: str, stored_hash: str) -> bool:
         return secrets.compare_digest(check_hash, original_hash)
     except Exception:
         return False
+
 
 def validate_real_email(email: str) -> str:
     clean_email = email.strip().lower()
@@ -135,6 +172,7 @@ def validate_real_email(email: str) -> str:
         )
 
     return clean_email
+
 
 def send_via_google_script(recipient: str, subject: str, body: str, attachment: Optional[dict] = None):
     webhook_url = os.getenv("GMAIL_WEBHOOK_URL")
@@ -171,9 +209,10 @@ def send_via_google_script(recipient: str, subject: str, body: str, attachment: 
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to deliver email via Google Script: {str(e)}")
 
-def send_email_message(recipient: str, subject: str, body: str):
+
+def send_email_message(recipient: str, subject: str, body: str, attachment: Optional[dict] = None):
     if os.getenv("GMAIL_WEBHOOK_URL"):
-        send_via_google_script(recipient, subject, body)
+        send_via_google_script(recipient, subject, body, attachment)
         return
 
     smtp_user = os.getenv("SMTP_EMAIL")
@@ -190,12 +229,24 @@ def send_email_message(recipient: str, subject: str, body: str):
     msg["To"] = recipient
     msg.set_content(body)
 
+    if attachment and attachment.get("attachment_b64"):
+        raw = base64.b64decode(attachment["attachment_b64"])
+        mime = attachment.get("attachment_mime", "application/pdf")
+        maintype, _, subtype = mime.partition("/")
+        msg.add_attachment(
+            raw,
+            maintype=maintype or "application",
+            subtype=subtype or "pdf",
+            filename=attachment.get("attachment_name", "receipt.pdf"),
+        )
+
     try:
         with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
             smtp.login(smtp_user, smtp_pass)
             smtp.send_message(msg)
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to deliver email: {str(e)}")
+
 
 def send_otp_email(recipient: str, full_name: str, otp_code: str, account_label: str):
     subject = f"🔐 {otp_code} is your EcoTrade AI {account_label} Verification Code"
@@ -211,6 +262,7 @@ This code expires in 10 minutes. If you did not request this account, please ign
 """
     send_email_message(recipient, subject, body)
 
+
 def send_reset_otp_email(recipient: str, full_name: str, otp_code: str):
     subject = f"🔑 {otp_code} is your EcoTrade AI Password Reset Code"
     body = f"""Hello {full_name},
@@ -225,6 +277,8 @@ This code expires in 10 minutes. If you did not request a password reset, you ca
 """
     send_email_message(recipient, subject, body)
 
+
+# --- DATABASE SCHEMA INITIALIZATION ---
 def init_db():
     conn = get_db()
     cursor = conn.cursor()
@@ -284,7 +338,25 @@ def init_db():
             weight {float_type} NOT NULL,
             amount INTEGER NOT NULL,
             utr_number TEXT NOT NULL,
-            payment_method TEXT DEFAULT 'PhonePe UPI QR',
+            payment_method TEXT DEFAULT 'Razorpay Online',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    cursor.execute(f"""
+        CREATE TABLE IF NOT EXISTS razorpay_orders (
+            order_id TEXT PRIMARY KEY,
+            receipt_ref TEXT NOT NULL,
+            amount_inr INTEGER NOT NULL,
+            amount_paise INTEGER NOT NULL,
+            recipient_email TEXT NOT NULL,
+            payer_name TEXT NOT NULL,
+            seller TEXT NOT NULL,
+            title TEXT NOT NULL,
+            material TEXT NOT NULL,
+            weight {float_type} NOT NULL,
+            listing_ids_json TEXT NOT NULL,
+            status TEXT DEFAULT 'created',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         )
     """)
@@ -297,8 +369,8 @@ def init_db():
             ("Mixed Metal & Aluminum Scrap (Grade B)", "Metal", 8.0, "Ravi Workshop, Madhapur", "Market Rate ₹45/kg • Clean metal scrap", 360, 360, 17.4483, 78.3915),
         ]
         cursor.executemany(
-            f"""INSERT INTO listings 
-               (title, material, weight, seller, notes, market_price, eco_price, lat, lng) 
+            f"""INSERT INTO listings
+               (title, material, weight, seller, notes, market_price, eco_price, lat, lng)
                VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})""",
             seed_data,
         )
@@ -318,7 +390,9 @@ def init_db():
     conn.commit()
     conn.close()
 
+
 init_db()
+
 
 # --- SEPARATE SELLER & BUYER AUTHENTICATION ENDPOINTS ---
 @app.post("/api/signup/request-otp")
@@ -363,6 +437,7 @@ async def request_signup_otp(
 
     send_otp_email(clean_email, full_name.strip(), otp_code, clean_type.capitalize())
     return {"status": "otp_sent", "email": clean_email, "account_type": clean_type}
+
 
 @app.post("/api/signup/verify-otp")
 async def verify_signup_otp(
@@ -419,6 +494,7 @@ async def verify_signup_otp(
         "token": token,
     }
 
+
 @app.post("/api/login")
 async def login_user(
     email: str = Form(...),
@@ -459,6 +535,7 @@ async def login_user(
         "token": token,
     }
 
+
 # --- FORGOT PASSWORD / OTP RESET ENDPOINTS ---
 @app.post("/api/password/request-otp")
 async def request_password_reset_otp(email: str = Form(...)):
@@ -484,6 +561,7 @@ async def request_password_reset_otp(email: str = Form(...)):
     send_reset_otp_email(clean_email, user["full_name"], otp_code)
     return {"status": "otp_sent", "email": clean_email}
 
+
 @app.post("/api/password/verify-otp")
 async def verify_password_reset_otp(
     email: str = Form(...),
@@ -504,6 +582,7 @@ async def verify_password_reset_otp(
 
     record["verified"] = True
     return {"status": "otp_verified", "email": clean_email}
+
 
 @app.post("/api/password/reset")
 async def reset_password_with_otp(
@@ -537,64 +616,65 @@ async def reset_password_with_otp(
     del PENDING_RESET_OTPS[clean_email]
     return {"status": "password_updated", "email": clean_email}
 
-# --- BUYER PHONEPE / UPI QR PAYMENT & PDF RECEIPT ENDPOINT ---
-@app.post("/api/payments/confirm")
-async def confirm_upi_payment(
-    receipt_no: str = Form(""),
-    recipient_email: str = Form(...),
-    payer_name: str = Form("EcoTrade Buyer"),
-    seller: str = Form("EcoTrade Seller"),
-    title: str = Form("Recyclable Waste Lot"),
-    material: str = Form("Plastic"),
-    weight: float = Form(1.0),
-    amount: float = Form(...),
-    utr_number: str = Form(""),
-    elapsed_seconds: int = Form(0),
-    listing_ids_json: str = Form("[]"),
-    paid_at: str = Form(""),
-    receipt_pdf: Optional[UploadFile] = File(None),
+
+# --- RAZORPAY TEST / LIVE PAYMENT & WEBHOOK ENDPOINTS ---
+@app.get("/api/payments/config")
+def get_payments_config():
+    key_id = os.getenv("RAZORPAY_KEY_ID", "").strip()
+    configured = bool(key_id and os.getenv("RAZORPAY_KEY_SECRET", "").strip())
+    mode = "test" if key_id.startswith("rzp_test_") else ("live" if key_id.startswith("rzp_live_") else "unconfigured")
+    return {"configured": configured, "mode": mode}
+
+
+def fulfill_verified_payment(
+    payment_id: str,
+    order_id: str,
+    amount_inr: int,
+    recipient_email: str,
+    payer_name: str,
+    seller: str,
+    title: str,
+    material: str,
+    weight: float,
+    listing_ids: list[int],
+    pdf_bytes: Optional[bytes] = None,
+    pdf_filename: Optional[str] = None,
 ):
-    if elapsed_seconds > 125:
-        raise HTTPException(
-            status_code=400,
-            detail="Payment session timed out (2-minute limit exceeded). Please reopen Make Payment."
-        )
-
-    clean_email = validate_real_email(recipient_email)
-    final_amount = max(1, round(amount))
-
-    final_receipt_no = receipt_no.strip() or f"RCT-{time.strftime('%Y%m%d')}-{secrets.randbelow(9000) + 1000}"
-    final_txn_ref = utr_number.strip() or f"UPI-{time.strftime('%Y%m%d')}-{secrets.randbelow(900000) + 100000}"
-    final_paid_at = paid_at.strip() or time.strftime("%d %b %Y, %I:%M %p IST")
+    """Idempotently records verified payment, moves sold listings, and emails PDF receipt."""
     p = placeholder()
+    test_mode = is_razorpay_test_mode()
+    suffix = payment_id.replace("pay_", "")[-8:].upper()
+    receipt_no = f"RCT-{time.strftime('%Y%m%d')}-{suffix}"
+    paid_at = format_ist_now()
+    method_label = "Razorpay (Test Mode)" if test_mode else "Razorpay Online"
 
     conn = get_db()
     cursor = conn.cursor()
+    try:
+        cursor.execute(f"SELECT id, receipt_no FROM payments WHERE utr_number = {p}", (payment_id,))
+        existing = cursor.fetchone()
+        if existing:
+            return {
+                "status": "already_processed",
+                "receipt_no": existing["receipt_no"],
+                "payment_id": payment_id,
+                "order_id": order_id,
+                "amount": amount_inr,
+                "paid_at": paid_at,
+                "email_sent": True,
+                "test_mode": test_mode,
+            }
 
-    if USE_POSTGRES:
         cursor.execute(
-            f"""INSERT INTO payments 
-               (receipt_no, payer_email, payer_name, seller, title, material, weight, amount, utr_number, payment_method)
-               VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}) RETURNING id""",
-            (final_receipt_no, clean_email, payer_name.strip(), seller.strip(), title.strip(), material, weight, final_amount, final_txn_ref, "PhonePe UPI QR"),
-        )
-        payment_id = cursor.fetchone()["id"]
-    else:
-        cursor.execute(
-            f"""INSERT INTO payments 
+            f"""INSERT INTO payments
                (receipt_no, payer_email, payer_name, seller, title, material, weight, amount, utr_number, payment_method)
                VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})""",
-            (final_receipt_no, clean_email, payer_name.strip(), seller.strip(), title.strip(), material, weight, final_amount, final_txn_ref, "PhonePe UPI QR"),
+            (receipt_no, recipient_email, payer_name, seller, title, material, weight, amount_inr, payment_id, method_label),
         )
-        payment_id = cursor.lastrowid
 
-    try:
-        paid_ids = json.loads(listing_ids_json)
-    except Exception:
-        paid_ids = []
+        cursor.execute(f"UPDATE razorpay_orders SET status = {p} WHERE order_id = {p}", ("paid", order_id))
 
-    if isinstance(paid_ids, list) and paid_ids:
-        for item_id in paid_ids:
+        for item_id in listing_ids:
             cursor.execute(f"SELECT * FROM listings WHERE id = {p}", (int(item_id),))
             row = cursor.fetchone()
             if row:
@@ -606,64 +686,304 @@ async def confirm_upi_payment(
                 )
                 cursor.execute(f"DELETE FROM listings WHERE id = {p}", (int(item_id),))
 
-    conn.commit()
-    conn.close()
+        conn.commit()
+    except Exception:
+        conn.rollback()
+        cursor.execute(f"SELECT id, receipt_no FROM payments WHERE utr_number = {p}", (payment_id,))
+        existing = cursor.fetchone()
+        if existing:
+            return {
+                "status": "already_processed",
+                "receipt_no": existing["receipt_no"],
+                "payment_id": payment_id,
+                "order_id": order_id,
+                "amount": amount_inr,
+                "paid_at": paid_at,
+                "email_sent": True,
+                "test_mode": test_mode,
+            }
+        raise
+    finally:
+        conn.close()
 
-    subject = f"🧾 PDF Payment Receipt ({final_receipt_no}) — ₹{final_amount} Paid to EcoTrade AI"
+    email_sent = False
+    email_error = None
+    mode_tag = " [TEST DEMO]" if test_mode else ""
+    subject = f"🧾 Payment Receipt ({receipt_no}){mode_tag} — ₹{amount_inr} Paid on EcoTrade AI"
     body = f"""Hello {payer_name},
 
-Your PhonePe / UPI payment for EcoTrade AI has been successfully completed. Your official PDF payment receipt is attached to this email.
+Your payment on EcoTrade AI has been automatically verified via {method_label}.
 
 Receipt Summary:
-- Receipt Number: {final_receipt_no}
-- Payment Status: PAYMENT SUCCESSFULLY COMPLETED
-- Amount Paid: ₹{final_amount}
-- Payment Mode: PhonePe / UPI QR
-- Transaction Ref: {final_txn_ref}
-- Payment Date & Time: {final_paid_at}
+- Receipt Number: {receipt_no}
+- Payment Status: VERIFIED & CAPTURED{mode_tag}
+- Razorpay Order ID: {order_id}
+- Razorpay Payment ID: {payment_id}
+- Amount Paid: ₹{amount_inr}
+- Date & Time: {paid_at}
 
 Recyclable Lot Details:
 - Item / Bundle: {title}
 - Material Category: {material}
-- Estimated Weight: {weight} kg
+- Net Weight: {weight} kg
 - Seller / Pickup Location: {seller}
 
-Thank you for recycling and reducing CO2 emissions with EcoTrade AI!
+Thank you for recycling with EcoTrade AI!
 """
+    attachment = None
+    if pdf_bytes:
+        attachment = {
+            "attachment_b64": base64.b64encode(pdf_bytes).decode("utf-8"),
+            "attachment_name": pdf_filename or f"{receipt_no}.pdf",
+            "attachment_mime": "application/pdf",
+        }
 
-    pdf_bytes = None
-    filename = f"{final_receipt_no}.pdf"
-    if receipt_pdf is not None:
-        pdf_bytes = await receipt_pdf.read()
-        if pdf_bytes:
-            filename = receipt_pdf.filename or f"{final_receipt_no}.pdf"
-
-    if os.getenv("GMAIL_WEBHOOK_URL"):
-        attachment_data = None
-        if pdf_bytes:
-            attachment_data = {
-                "attachment_b64": base64.b64encode(pdf_bytes).decode("utf-8"),
-                "attachment_name": filename,
-                "attachment_mime": "application/pdf",
-            }
-        send_via_google_script(clean_email, subject, body, attachment_data)
-    else:
-        send_email_message(clean_email, subject, body)
+    try:
+        if recipient_email:
+            send_email_message(recipient_email, subject, body, attachment)
+            email_sent = True
+    except Exception as exc:
+        email_error = str(exc)
 
     return {
         "status": "paid",
+        "receipt_no": receipt_no,
         "payment_id": payment_id,
-        "receipt_no": final_receipt_no,
-        "txn_ref": final_txn_ref,
-        "amount": final_amount,
-        "recipient": clean_email,
-        "paid_at": final_paid_at,
+        "order_id": order_id,
+        "amount": amount_inr,
+        "paid_at": paid_at,
+        "email_sent": email_sent,
+        "email_error": email_error,
+        "test_mode": test_mode,
     }
+
+
+@app.post("/api/payments/razorpay/create-order")
+async def create_razorpay_order(
+    recipient_email: str = Form(...),
+    payer_name: str = Form("EcoTrade Buyer"),
+    seller: str = Form("EcoTrade Seller"),
+    title: str = Form("Recyclable Waste Lot"),
+    material: str = Form("Plastic"),
+    weight: float = Form(1.0),
+    amount: float = Form(0),
+    listing_ids_json: str = Form("[]"),
+):
+    clean_email = validate_real_email(recipient_email)
+    try:
+        listing_ids = [int(x) for x in json.loads(listing_ids_json)]
+    except Exception:
+        listing_ids = []
+
+    p = placeholder()
+    if listing_ids:
+        conn = get_db()
+        cursor = conn.cursor()
+        placeholders = ",".join([p] * len(listing_ids))
+        cursor.execute(
+            f"SELECT id, eco_price, title, material, weight, seller FROM listings WHERE id IN ({placeholders})",
+            tuple(listing_ids),
+        )
+        rows = cursor.fetchall()
+        conn.close()
+        if not rows:
+            raise HTTPException(status_code=400, detail="Selected listing(s) are no longer available.")
+        final_amount_inr = max(1, int(round(sum(float(r["eco_price"]) for r in rows))))
+        weight = round(sum(float(r["weight"]) for r in rows), 2)
+        material = rows[0]["material"]
+        seller = ", ".join(sorted({r["seller"] for r in rows}))[:200]
+        title = rows[0]["title"][:200] if len(rows) == 1 else f"{len(rows)} Recyclable Lots Bundle"
+        listing_ids = [int(r["id"]) for r in rows]
+    else:
+        final_amount_inr = max(1, int(round(amount)))
+
+    amount_paise = final_amount_inr * 100
+    receipt_ref = f"eco_{int(time.time())}_{secrets.token_hex(3)}"  # <= 40 chars
+
+    rzp = get_razorpay_client()
+    try:
+        order = rzp.order.create(data={
+            "amount": amount_paise,
+            "currency": "INR",
+            "receipt": receipt_ref,
+            "notes": {
+                "email": clean_email[:200],
+                "payer_name": payer_name[:120],
+                "seller": seller[:150],
+                "title": title[:150],
+                "material": material[:50],
+                "weight": str(weight),
+                "listing_ids": json.dumps(listing_ids)[:200],
+            },
+        })
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Failed to create Razorpay order: {str(e)}")
+
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(
+        f"""INSERT INTO razorpay_orders
+           (order_id, receipt_ref, amount_inr, amount_paise, recipient_email, payer_name, seller, title, material, weight, listing_ids_json, status)
+           VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})""",
+        (
+            order["id"], receipt_ref, final_amount_inr, order["amount"], clean_email,
+            payer_name[:120], seller[:200], title[:200], material, float(weight),
+            json.dumps(listing_ids), "created",
+        ),
+    )
+    conn.commit()
+    conn.close()
+
+    key_id = os.getenv("RAZORPAY_KEY_ID", "").strip()
+    return {
+        "order_id": order["id"],
+        "amount_paise": order["amount"],
+        "amount_inr": final_amount_inr,
+        "currency": order["currency"],
+        "key_id": key_id,
+        "is_test_mode": key_id.startswith("rzp_test_"),
+    }
+
+
+@app.post("/api/payments/razorpay/verify")
+async def verify_razorpay_payment(
+    razorpay_order_id: str = Form(...),
+    razorpay_payment_id: str = Form(...),
+    razorpay_signature: str = Form(...),
+    receipt_pdf: Optional[UploadFile] = File(None),
+):
+    p = placeholder()
+    conn = get_db()
+    cursor = conn.cursor()
+    cursor.execute(f"SELECT * FROM razorpay_orders WHERE order_id = {p}", (razorpay_order_id.strip(),))
+    stored_order = cursor.fetchone()
+    conn.close()
+
+    if not stored_order:
+        raise HTTPException(status_code=404, detail="Order not found on server.")
+
+    rzp = get_razorpay_client()
+    try:
+        rzp.utility.verify_payment_signature({
+            "razorpay_order_id": stored_order["order_id"],
+            "razorpay_payment_id": razorpay_payment_id.strip(),
+            "razorpay_signature": razorpay_signature.strip(),
+        })
+    except Exception:
+        raise HTTPException(status_code=400, detail="Payment signature verification failed.")
+
+    pdf_bytes = await receipt_pdf.read() if receipt_pdf is not None else None
+    pdf_name = receipt_pdf.filename if receipt_pdf is not None else None
+
+    try:
+        listing_ids = json.loads(stored_order["listing_ids_json"] or "[]")
+    except Exception:
+        listing_ids = []
+
+    return fulfill_verified_payment(
+        payment_id=razorpay_payment_id.strip(),
+        order_id=stored_order["order_id"],
+        amount_inr=int(stored_order["amount_inr"]),
+        recipient_email=stored_order["recipient_email"],
+        payer_name=stored_order["payer_name"],
+        seller=stored_order["seller"],
+        title=stored_order["title"],
+        material=stored_order["material"],
+        weight=float(stored_order["weight"]),
+        listing_ids=listing_ids,
+        pdf_bytes=pdf_bytes,
+        pdf_filename=pdf_name,
+    )
+
+
+@app.post("/api/webhooks/razorpay")
+async def razorpay_webhook(request: Request, background_tasks: BackgroundTasks):
+    webhook_secret = os.getenv("RAZORPAY_WEBHOOK_SECRET", "").strip()
+    if not webhook_secret:
+        raise HTTPException(status_code=500, detail="RAZORPAY_WEBHOOK_SECRET is not configured.")
+
+    raw_bytes = await request.body()
+    raw_body_str = raw_bytes.decode("utf-8")
+    signature = request.headers.get("X-Razorpay-Signature", "")
+    if not signature:
+        raise HTTPException(status_code=400, detail="Missing X-Razorpay-Signature header.")
+
+    rzp = get_razorpay_client()
+    try:
+        rzp.utility.verify_webhook_signature(raw_body_str, signature, webhook_secret)
+    except Exception:
+        raise HTTPException(status_code=400, detail="Invalid webhook signature.")
+
+    payload = json.loads(raw_body_str)
+    event = payload.get("event")
+    pay_entity = payload.get("payload", {}).get("payment", {}).get("entity", {})
+    order_id = pay_entity.get("order_id", "")
+    payment_id = pay_entity.get("id", "")
+    notes = pay_entity.get("notes") or {}
+
+    if event in ("payment.captured", "order.paid") and payment_id and order_id:
+        p = placeholder()
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute(f"SELECT * FROM razorpay_orders WHERE order_id = {p}", (order_id,))
+        stored_order = cursor.fetchone()
+        conn.close()
+
+        if stored_order:
+            try:
+                l_ids = json.loads(stored_order["listing_ids_json"] or "[]")
+            except Exception:
+                l_ids = []
+            background_tasks.add_task(
+                fulfill_verified_payment,
+                payment_id=payment_id,
+                order_id=stored_order["order_id"],
+                amount_inr=int(stored_order["amount_inr"]),
+                recipient_email=stored_order["recipient_email"],
+                payer_name=stored_order["payer_name"],
+                seller=stored_order["seller"],
+                title=stored_order["title"],
+                material=stored_order["material"],
+                weight=float(stored_order["weight"]),
+                listing_ids=l_ids,
+            )
+        else:
+            try:
+                l_ids = json.loads(notes.get("listing_ids", "[]"))
+            except Exception:
+                l_ids = []
+            background_tasks.add_task(
+                fulfill_verified_payment,
+                payment_id=payment_id,
+                order_id=order_id,
+                amount_inr=round(pay_entity.get("amount", 0) / 100),
+                recipient_email=notes.get("email", pay_entity.get("email", "")),
+                payer_name=notes.get("payer_name", "EcoTrade Buyer"),
+                seller=notes.get("seller", "EcoTrade Seller"),
+                title=notes.get("title", "Recyclable Waste Lot"),
+                material=notes.get("material", "Plastic"),
+                weight=float(notes.get("weight", 1.0)),
+                listing_ids=l_ids,
+            )
+    elif event == "payment.failed" and order_id:
+        p = placeholder()
+        conn = get_db()
+        cursor = conn.cursor()
+        cursor.execute(
+            f"UPDATE razorpay_orders SET status = {p} WHERE order_id = {p} AND status != {p}",
+            ("failed", order_id, "paid"),
+        )
+        conn.commit()
+        conn.close()
+
+    return {"status": "ok"}
+
 
 # --- MARKET RATES, AI VISION, EMAIL & LISTINGS ENDPOINTS ---
 @app.get("/api/market-rates")
 def get_market_rates():
     return {"rates": MARKET_RATES}
+
 
 @app.post("/api/analyze-waste")
 async def analyze_waste(image: UploadFile = File(...)):
@@ -726,6 +1046,7 @@ async def analyze_waste(image: UploadFile = File(...)):
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"AI Vision failed: {str(e)}")
 
+
 @app.post("/api/send-email")
 async def send_customer_email(
     recipient_email: str = Form(...),
@@ -775,54 +1096,21 @@ Thank you for recycling and reducing pollution with EcoTrade AI!
             content_type = image.content_type or "image/jpeg"
             filename = image.filename or "ecotrade_scan.jpg"
 
-    if os.getenv("GMAIL_WEBHOOK_URL"):
-        attachment_data = None
-        if img_bytes:
-            attachment_data = {
-                "attachment_b64": base64.b64encode(img_bytes).decode("utf-8"),
-                "attachment_name": filename,
-                "attachment_mime": content_type,
-            }
-        send_via_google_script(recipient_email, subject, body, attachment_data)
-        return {
-            "status": "sent",
-            "recipient": recipient_email,
-            "attached_photo": bool(img_bytes),
-        }
-
-    smtp_user = os.getenv("SMTP_EMAIL")
-    smtp_pass = os.getenv("SMTP_APP_PASSWORD")
-    if not smtp_user or not smtp_pass:
-        raise HTTPException(
-            status_code=500,
-            detail="GMAIL_WEBHOOK_URL or SMTP credentials are missing in your environment variables."
-        )
-
-    msg = EmailMessage()
-    msg["Subject"] = subject
-    msg["From"] = smtp_user
-    msg["To"] = recipient_email
-    msg.set_content(body)
-
-    attached_photo = False
+    attachment_data = None
     if img_bytes:
-        maintype, _, subtype = content_type.partition("/")
-        if not subtype:
-            maintype, subtype = "image", "jpeg"
-        msg.add_attachment(img_bytes, maintype=maintype, subtype=subtype, filename=filename)
-        attached_photo = True
-
-    try:
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
-            smtp.login(smtp_user, smtp_pass)
-            smtp.send_message(msg)
-        return {
-            "status": "sent",
-            "recipient": recipient_email,
-            "attached_photo": attached_photo,
+        attachment_data = {
+            "attachment_b64": base64.b64encode(img_bytes).decode("utf-8"),
+            "attachment_name": filename,
+            "attachment_mime": content_type,
         }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to send email: {str(e)}")
+
+    send_email_message(recipient_email, subject, body, attachment_data)
+    return {
+        "status": "sent",
+        "recipient": recipient_email,
+        "attached_photo": bool(img_bytes),
+    }
+
 
 @app.post("/api/listings")
 async def create_listing(
@@ -857,16 +1145,16 @@ async def create_listing(
     cursor = conn.cursor()
     if USE_POSTGRES:
         cursor.execute(
-            f"""INSERT INTO listings 
-               (title, material, weight, seller, notes, market_price, eco_price, lat, lng) 
+            f"""INSERT INTO listings
+               (title, material, weight, seller, notes, market_price, eco_price, lat, lng)
                VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}) RETURNING id""",
             (title, material, clean_weight, seller, final_notes, market_price, listing_price, lat, lng),
         )
         new_id = cursor.fetchone()["id"]
     else:
         cursor.execute(
-            f"""INSERT INTO listings 
-               (title, material, weight, seller, notes, market_price, eco_price, lat, lng) 
+            f"""INSERT INTO listings
+               (title, material, weight, seller, notes, market_price, eco_price, lat, lng)
                VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p}, {p}, {p})""",
             (title, material, clean_weight, seller, final_notes, market_price, listing_price, lat, lng),
         )
@@ -880,6 +1168,7 @@ async def create_listing(
         "message": "Listing saved",
     }
 
+
 @app.get("/api/listings")
 def get_listings():
     conn = get_db()
@@ -889,27 +1178,6 @@ def get_listings():
     conn.close()
     return [dict(row) for row in rows]
 
-@app.post("/api/checkout")
-def checkout_items(item_ids: list[int]):
-    p = placeholder()
-    conn = get_db()
-    cursor = conn.cursor()
-
-    for item_id in item_ids:
-        cursor.execute(f"SELECT * FROM listings WHERE id = {p}", (item_id,))
-        row = cursor.fetchone()
-        if row:
-            co2_saved = round(float(row["weight"]) * CO2_SAVINGS_PER_KG.get(row["material"], 1.2), 2)
-            cursor.execute(
-                f"""INSERT INTO completed_orders (title, material, weight, co2_saved_kg, eco_price)
-                   VALUES ({p}, {p}, {p}, {p}, {p})""",
-                (row["title"], row["material"], row["weight"], co2_saved, row["eco_price"]),
-            )
-            cursor.execute(f"DELETE FROM listings WHERE id = {p}", (item_id,))
-
-    conn.commit()
-    conn.close()
-    return {"status": "confirmed"}
 
 @app.get("/api/impact")
 def get_environmental_impact():
@@ -917,7 +1185,7 @@ def get_environmental_impact():
     cursor = conn.cursor()
 
     cursor.execute("""
-        SELECT 
+        SELECT
             COUNT(*) AS total_orders,
             COALESCE(SUM(weight), 0) AS total_kg,
             COALESCE(SUM(co2_saved_kg), 0) AS total_co2_kg,
@@ -927,7 +1195,7 @@ def get_environmental_impact():
     totals = cursor.fetchone()
 
     cursor.execute("""
-        SELECT 
+        SELECT
             material,
             COALESCE(SUM(weight), 0) AS kg,
             COALESCE(SUM(co2_saved_kg), 0) AS co2_kg
@@ -971,6 +1239,7 @@ def get_environmental_impact():
         ],
     }
 
+
 @app.get("/api/community-config")
 def get_community_config():
     return {
@@ -980,7 +1249,9 @@ def get_community_config():
         )
     }
 
+
 app.mount("/static", StaticFiles(directory="static"), name="static")
+
 
 @app.get("/")
 def read_index():

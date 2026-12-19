@@ -5,3 +5,4 @@ google-genai
 python-multipart
 dnspython
 psycopg[binary]
+razorpay
